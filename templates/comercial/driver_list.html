@@ -1,0 +1,195 @@
+{% extends 'home.html' %}
+{% block title %}Conductores{% endblock %}
+
+{% block body %}
+<div class="rv-page rv-drivers-page">
+    <div class="rv-page-header">
+        <div>
+            <h1><i class="fas fa-id-card"></i> Conductores</h1>
+            <p class="rv-page-subtitle">Personal de manejo autorizado para operaciones de transporte</p>
+        </div>
+        <button type="button" class="rv-btn rv-btn-success btn-driver-form" data-pk="">
+            <i class="fas fa-plus"></i> Nuevo conductor
+        </button>
+    </div>
+
+    {% if drivers %}
+    <div class="rv-driver-toolbar">
+        <div class="rv-driver-search">
+            <i class="fas fa-search"></i>
+            <input type="search" id="driver-search" class="rv-form-control"
+                   placeholder="Buscar por nombre, licencia o teléfono…" autocomplete="off">
+        </div>
+        <div class="rv-driver-toolbar-meta">
+            <span>{{ drivers_active_count }} activos</span>
+            <span class="rv-driver-toolbar-sep">·</span>
+            <span>{{ drivers_total_count }} registrados</span>
+        </div>
+    </div>
+
+    <div class="rv-form-section">
+        <div class="rv-table-wrap">
+            <table class="rv-table rv-drivers-table" id="driver-table">
+                <thead>
+                <tr>
+                    <th>Conductor</th>
+                    <th>Teléfono</th>
+                    <th>N° licencia</th>
+                    <th>Tipo</th>
+                    <th>Dirección</th>
+                    <th>Estado</th>
+                    <th class="text-right">Acción</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for driver in drivers %}
+                    <tr class="rv-driver-row{% if not driver.is_active %} rv-driver-row-inactive{% endif %}"
+                        data-search="{{ driver.full_name }} {{ driver.license_number }} {{ driver.phone }} {{ driver.address }}">
+                        <td>
+                            <strong class="rv-driver-name">{{ driver.full_name }}</strong>
+                        </td>
+                        <td>{% if driver.phone %}{{ driver.phone }}{% else %}—{% endif %}</td>
+                        <td><span class="rv-plate">{{ driver.license_number }}</span></td>
+                        <td><span class="rv-badge rv-badge-license">{{ driver.get_license_type_display }}</span></td>
+                        <td>
+                            {% if driver.address %}
+                                <span class="rv-driver-address" title="{{ driver.address }}">{{ driver.address|truncatechars:48 }}</span>
+                            {% else %}—{% endif %}
+                        </td>
+                        <td>
+                            {% if driver.is_active %}
+                                <span class="rv-badge rv-badge-success">Activo</span>
+                            {% else %}
+                                <span class="rv-badge rv-badge-danger">Inactivo</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-right text-nowrap">
+                            <button type="button"
+                                    class="rv-btn rv-btn-outline rv-btn-sm btn-driver-form"
+                                    data-pk="{{ driver.id }}"
+                                    title="Editar conductor">
+                                <i class="fas fa-pen"></i> Editar
+                            </button>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="rv-driver-no-results d-none" id="driver-no-results">No hay conductores que coincidan con la búsqueda.</p>
+    </div>
+    {% else %}
+    <div class="rv-alert-box rv-empty-drivers">
+        <strong>Sin conductores registrados.</strong>
+        <p class="mb-2 mt-1">Registra al personal de manejo para asignarlo en la programación de viajes.</p>
+        <button type="button" class="rv-btn rv-btn-success btn-driver-form" data-pk="">
+            <i class="fas fa-plus"></i> Registrar conductor
+        </button>
+    </div>
+    {% endif %}
+</div>
+
+<div class="modal fade" id="modalDriver" tabindex="-1" aria-hidden="true"></div>
+{% endblock %}
+
+{% block extrajs %}
+<script type="text/javascript">
+    (function () {
+        const $search = $('#driver-search');
+        const $rows = $('.rv-driver-row');
+        const $empty = $('#driver-no-results');
+        const $table = $('#driver-table');
+
+        $search.on('input', function () {
+            const q = ($(this).val() || '').toLowerCase().trim();
+            let visible = 0;
+            $rows.each(function () {
+                const hay = (($(this).data('search') || '') + '').toLowerCase();
+                const show = !q || hay.indexOf(q) !== -1;
+                $(this).toggleClass('d-none', !show);
+                if (show) visible += 1;
+            });
+            $table.toggleClass('d-none', visible === 0);
+            $empty.toggleClass('d-none', visible > 0);
+        });
+    })();
+
+    function openDriverModal(pk) {
+        $.ajax({
+            url: '{% url "comercial:get_driver_form" %}',
+            type: 'GET',
+            data: { pk: pk || '' },
+            success: function (response) {
+                if (response.success) {
+                    $('#modalDriver').html(response.grid);
+                    $('#modalDriver').modal('show');
+                }
+            },
+            error: function () {
+                toastr.error('No se pudo cargar el formulario.');
+            }
+        });
+    }
+
+    $(document).on('click', '.btn-driver-form', function () {
+        openDriverModal($(this).data('pk') || '');
+    });
+
+    $(document).on('submit', '#driver-modal-form', function (event) {
+        event.preventDefault();
+        const $form = $(this);
+        const names = $('#id_names').val().trim();
+        const paternal = $('#id_paternal_last_name').val().trim();
+        const licenseNumber = $('#id_license_number').val().trim();
+        const licenseType = $('#id_license_type').val();
+
+        $form.find('.rv-form-group-required').removeClass('rv-field-error');
+        let hasError = false;
+
+        if (!names) {
+            $('#id_names').closest('.rv-form-group-required').addClass('rv-field-error');
+            hasError = true;
+        }
+        if (!paternal) {
+            $('#id_paternal_last_name').closest('.rv-form-group-required').addClass('rv-field-error');
+            hasError = true;
+        }
+        if (!licenseNumber) {
+            $('#id_license_number').closest('.rv-form-group-required').addClass('rv-field-error');
+            hasError = true;
+        }
+        if (!licenseType) {
+            $('#id_license_type').closest('.rv-form-group-required').addClass('rv-field-error');
+            hasError = true;
+        }
+        if (hasError) {
+            toastr.warning('Complete los campos obligatorios marcados en rojo.');
+            return;
+        }
+
+        const data = new FormData($form.get(0));
+        $('#btn-save-driver').prop('disabled', true);
+
+        $.ajax({
+            url: $form.attr('action'),
+            type: 'POST',
+            data: data,
+            cache: false,
+            processData: false,
+            contentType: false,
+            success: function (response) {
+                $('#btn-save-driver').prop('disabled', false);
+                if (response.success) {
+                    toastr.success(response.message);
+                    $('#modalDriver').modal('hide');
+                    setTimeout(() => location.reload(), 700);
+                }
+            },
+            error: function (jqXhr) {
+                $('#btn-save-driver').prop('disabled', false);
+                toastr.error((jqXhr.responseJSON && jqXhr.responseJSON.message) || 'Error al guardar el conductor');
+            }
+        });
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,151 @@
+{% extends 'home.html' %}
+{% block title %}Reporte de movimientos de caja — El Alto{% endblock %}
+
+{% block body %}
+<div class="rv-page rv-report-page rv-cash-report-page">
+    <div class="rv-report-hero rv-cash-report-hero">
+        <div class="rv-report-hero-text">
+            <h1><i class="fas fa-chart-line"></i> Reporte de movimientos de caja</h1>
+            <p>Entradas y salidas del periodo. El total queda al final del listado.</p>
+        </div>
+        <div class="rv-report-hero-meta">
+            <span class="rv-report-sede"><i class="fas fa-user-shield"></i> Solo administradores</span>
+        </div>
+    </div>
+
+    <div class="rv-form-section rv-report-filters rv-cash-report-no-print">
+        <form class="rv-filter-bar" id="cash-report-form" method="POST">
+            {% csrf_token %}
+            <div class="rv-form-grid rv-cash-report-filter-grid">
+                <div class="rv-form-group">
+                    <label for="filter-subsidiary">Sede</label>
+                    <select class="rv-form-control" id="filter-subsidiary" name="subsidiary">
+                        <option value="">Todas las sedes</option>
+                        {% for s in subsidiaries %}
+                            <option value="{{ s.id }}" {% if selected_subsidiary == s.id %}selected{% endif %}>{{ s.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="rv-form-group">
+                    <label for="filter-cash">Caja</label>
+                    <select class="rv-form-control" id="filter-cash" name="cash">
+                        <option value="">Todas las cajas</option>
+                        {% for c in cash_set %}
+                            <option value="{{ c.pk }}" data-subsidiary="{{ c.subsidiary_id }}">
+                                {{ c.subsidiary.name }} — {{ c.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="rv-form-group">
+                    <label for="id-start-date">Desde</label>
+                    <input type="date" class="rv-form-control" id="id-start-date" name="start-date" value="{{ date_start }}" required>
+                </div>
+                <div class="rv-form-group">
+                    <label for="id-end-date">Hasta</label>
+                    <input type="date" class="rv-form-control" id="id-end-date" name="end-date" value="{{ date_end }}" required>
+                </div>
+                <div class="rv-form-group">
+                    <label for="filter-movement-type">Movimiento</label>
+                    <select class="rv-form-control" id="filter-movement-type" name="movement_type">
+                        <option value="">Todos</option>
+                        {% for code, label in movement_types %}
+                            <option value="{{ code }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="rv-form-group">
+                    <label for="filter-payment">Tipo de pago</label>
+                    <select class="rv-form-control" id="filter-payment" name="payment_method">
+                        <option value="">Todos</option>
+                        {% for code, label in payment_methods %}
+                            <option value="{{ code }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="rv-form-group rv-form-group-action">
+                    <label>&nbsp;</label>
+                    <button type="submit" class="rv-btn rv-btn-search" id="btn-cash-report">
+                        <i class="fas fa-search"></i> Generar reporte
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="rv-form-section rv-report-results-wrap" id="cash-report-print-area">
+        <div id="cash-report-results" class="rv-report-results">
+            <div class="rv-report-empty">
+                <i class="fas fa-cash-register"></i>
+                <p>Elija el rango de fechas y pulse <strong>Generar reporte</strong>.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extrajs %}
+<script type="text/javascript">
+(function () {
+    function syncCashOptions() {
+        var subsidiary = $('#filter-subsidiary').val();
+        var $cash = $('#filter-cash');
+        var selectedHidden = false;
+        $cash.find('option').each(function () {
+            var optionSubsidiary = $(this).attr('data-subsidiary');
+            var visible = !optionSubsidiary || !subsidiary || String(optionSubsidiary) === String(subsidiary);
+            $(this).prop('hidden', !visible).prop('disabled', !visible);
+            if (!visible && this.selected) {
+                selectedHidden = true;
+            }
+        });
+        if (selectedHidden) {
+            $cash.val('');
+        }
+    }
+
+    $('#filter-subsidiary').on('change', syncCashOptions);
+    syncCashOptions();
+
+    $('#cash-report-form').on('submit', function (e) {
+        e.preventDefault();
+        var start = $('#id-start-date').val();
+        var end = $('#id-end-date').val();
+        if (!start || !end) {
+            toastr.warning('Indique la fecha inicial y la fecha final.');
+            return;
+        }
+        if (start > end) {
+            toastr.warning('La fecha inicial no puede ser posterior a la fecha final.');
+            return;
+        }
+        var $btn = $('#btn-cash-report');
+        $btn.prop('disabled', true);
+        $('#cash-report-results').html(
+            '<div class="rv-report-loading"><i class="fas fa-spinner fa-spin"></i> Generando reporte...</div>'
+        );
+        $.ajax({
+            url: '{% url "accounting:cash_movements_report" %}',
+            type: 'POST',
+            data: $(this).serialize(),
+            success: function (r) {
+                $('#cash-report-results').html(r.grid);
+                if (r.info) {
+                    toastr.info(r.info);
+                }
+            },
+            error: function (xhr) {
+                var msg = xhr.responseJSON && xhr.responseJSON.error
+                    ? xhr.responseJSON.error
+                    : 'No se pudo generar el reporte.';
+                toastr.warning(msg);
+                $('#cash-report-results').html(
+                    '<div class="rv-report-empty"><i class="fas fa-inbox"></i><p>' + msg + '</p></div>'
+                );
+            },
+            complete: function () { $btn.prop('disabled', false); }
+        });
+    });
+})();
+</script>
+{% endblock %}

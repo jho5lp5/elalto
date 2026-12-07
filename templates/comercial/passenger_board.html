@@ -1,0 +1,856 @@
+{% extends 'home.html' %}
+{% load static %}
+{% block title %}Emisión de pasajes — El Alto{% endblock %}
+{% block body %}
+<link rel="stylesheet" href="{% static 'css/elalto-passenger.css' %}?v=camana11">
+<div class="rv-page rv-guide-page rv-guide-service rv-guide-service-e rv-pass rv-pass-sale" id="ea-board"
+     data-sell="{% url 'comercial:passenger_sell' %}"
+     data-reserve="{% url 'comercial:passenger_reserve' %}"
+     data-release="{% url 'comercial:passenger_release' %}"
+     data-cancel="{% url 'comercial:passenger_cancel' %}"
+     data-lookup="{% url 'comercial:passenger_lookup' %}"
+     data-fees="{% url 'comercial:passenger_fees' programming.id %}"
+     data-csrf="{{ csrf_token }}">
+
+    <header class="rv-guide-hero rv-pass-hero">
+        <div class="rv-guide-hero-text rv-guide-hero-text--center">
+            <h1><i class="fas fa-ticket-alt"></i> Emisión de pasajes</h1>
+            <p class="rv-pass-hero-sub">
+                {% if programming.company %}{{ programming.company.business_name }}{% else %}El Alto{% endif %}
+                <span class="rv-pass-hero-dot">·</span> Venta de asientos
+            </p>
+        </div>
+        <div class="rv-guide-hero-actions rv-pass-hero-actions">
+            <a class="rv-btn rv-pass-hero-btn" href="{% url 'comercial:passenger_departures' %}?date={{ programming.departure_date|date:'Y-m-d' }}">
+                <i class="fas fa-arrow-left"></i> Salidas
+            </a>
+            <a class="rv-btn rv-pass-hero-btn" target="_blank" href="{% url 'comercial:passenger_manifest' programming.id %}">
+                <i class="fas fa-list"></i> Lista
+            </a>
+            <a class="rv-btn rv-pass-hero-btn rv-pass-hero-btn-strong" target="_blank" href="{% url 'comercial:passenger_manifest_pdf' programming.id %}">
+                <i class="fas fa-file-pdf"></i> Manifiesto
+            </a>
+        </div>
+    </header>
+
+    {% if layout_missing %}
+    <div class="rv-pass-empty">
+        {% if wrong_service %}
+        <p>Esta programación no es de pasajeros.</p>
+        {% else %}
+        <p>La unidad no tiene un croquis de asientos.</p>
+        <p>Créelo en Croquis de unidades y asígnelo al editar la unidad.</p>
+        {% endif %}
+    </div>
+    {% else %}
+    <div class="rv-pass-sale-grid">
+        <form id="ea-sale-form" class="rv-pass-sale-main" autocomplete="off">
+            <input type="hidden" id="ea-seat-id" value="">
+            <input type="hidden" id="ea-billing" value="B">
+
+            <section class="rv-guide-card rv-pass-card">
+                <div class="rv-guide-card-head">
+                    <span class="rv-guide-card-head-title"><i class="fas fa-file-invoice"></i> Comprobante</span>
+                </div>
+                <div class="rv-pass-doc-inline" id="ea-doc-inline"
+                     data-serial-b="{{ service_docs.B.serial|default:'BP01' }}"
+                     data-corr-b="{{ service_docs.B.correlative|default:'000001' }}"
+                     data-serial-f="{{ service_docs.F.serial|default:'FP01' }}"
+                     data-corr-f="{{ service_docs.F.correlative|default:'000001' }}"
+                     data-serial-t="{{ service_docs.T.serial|default:'TP01' }}"
+                     data-corr-t="{{ service_docs.T.correlative|default:'000001' }}">
+                    <div class="rv-form-group rv-pass-billing-group">
+                        <label>Tipo</label>
+                        <div class="rv-pass-billing" role="group" aria-label="Tipo de comprobante">
+                            <button type="button" class="rv-pass-billing-opt is-on" data-billing="B" title="Boleta electrónica">
+                                <i class="fas fa-receipt"></i><span>Boleta</span>
+                            </button>
+                            <button type="button" class="rv-pass-billing-opt" data-billing="F" title="Factura electrónica">
+                                <i class="fas fa-file-invoice-dollar"></i><span>Factura</span>
+                            </button>
+                            <button type="button" class="rv-pass-billing-opt" data-billing="T" title="Ticket interno, sin comprobante electrónico">
+                                <i class="fas fa-ticket-alt"></i><span>Ticket</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="rv-form-group rv-pass-doc-field">
+                        <label for="ea-serial">Serie</label>
+                        <input id="ea-serial" class="rv-form-control text-center" readonly value="{{ service_docs.B.serial|default:'BP01' }}">
+                    </div>
+                    <div class="rv-form-group rv-pass-doc-field">
+                        <label for="ea-corr">Correlativo</label>
+                        <input id="ea-corr" class="rv-form-control text-center" readonly value="{{ service_docs.B.correlative|default:'000001' }}">
+                    </div>
+                </div>
+            </section>
+
+            <section class="rv-guide-card rv-pass-card">
+                <div class="rv-guide-card-head">
+                    <span class="rv-guide-card-head-title"><i class="fas fa-user"></i> Pasajero</span>
+                    <span class="rv-pass-card-hint" id="ea-doc-hint">Busque el documento y presione Enter</span>
+                </div>
+                <div class="rv-pass-doc-row">
+                    <div class="rv-form-group rv-pass-doc-type">
+                        <label for="ea-doc-type">Documento</label>
+                        <div class="rv-e-input-wrap">
+                            <i class="fas fa-id-card rv-e-input-icon"></i>
+                            <select id="ea-doc-type" class="rv-form-control rv-e-input-pad">
+                                {% for code, label in documents %}
+                                {% if code != '6' %}
+                                <option value="{{ code }}">{{ label }}</option>
+                                {% endif %}
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="rv-form-group">
+                        <label for="ea-doc-number">Número</label>
+                        <div class="rv-input-group rv-doc-search-group" id="ea-doc-group">
+                            <div class="rv-doc-search-field">
+                                <input id="ea-doc-number" class="rv-form-control text-uppercase" inputmode="numeric" autocomplete="off" required placeholder="Ingrese y presione Enter">
+                                <div class="rv-doc-search-overlay" role="status" aria-live="polite" aria-busy="false">
+                                    <span class="rv-doc-search-overlay-inner">
+                                        <i class="fas fa-id-card rv-doc-search-overlay-icon" aria-hidden="true"></i>
+                                        <span class="rv-doc-search-ring" aria-hidden="true"></span>
+                                    </span>
+                                </div>
+                            </div>
+                            <button type="button" class="rv-btn rv-btn-outline rv-btn-sm rv-doc-search-btn" id="ea-doc-search" title="Buscar documento">
+                                <i class="fas fa-search rv-doc-search-btn-icon"></i>
+                                <span class="rv-doc-search-btn-spinner" aria-hidden="true"></span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="rv-pass-fields">
+                    <div class="rv-form-group rv-pass-span" id="ea-name-group">
+                        <label for="ea-name">Pasajero</label>
+                        <div class="rv-e-input-wrap">
+                            <i class="fas fa-user rv-e-input-icon"></i>
+                            <input id="ea-name" class="rv-form-control rv-e-input-pad text-uppercase" required autocomplete="off" placeholder="Apellidos y nombres">
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="rv-guide-card rv-pass-card rv-pass-billing-card" id="ea-billing-fields" hidden>
+                <div class="rv-guide-card-head">
+                    <span class="rv-guide-card-head-title"><i class="fas fa-file-invoice-dollar"></i> Datos de facturación</span>
+                    <span class="rv-pass-card-hint">RUC, razón social y dirección fiscal</span>
+                </div>
+                <div class="rv-pass-billing-fields">
+                    <div class="rv-form-group">
+                        <label for="ea-billing-ruc">RUC</label>
+                        <div class="rv-input-group rv-doc-search-group" id="ea-billing-group">
+                            <div class="rv-doc-search-field">
+                                <input id="ea-billing-ruc" class="rv-form-control text-uppercase" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="11 dígitos">
+                                <div class="rv-doc-search-overlay" role="status" aria-live="polite" aria-busy="false">
+                                    <span class="rv-doc-search-overlay-inner">
+                                        <i class="fas fa-building rv-doc-search-overlay-icon" aria-hidden="true"></i>
+                                        <span class="rv-doc-search-ring" aria-hidden="true"></span>
+                                    </span>
+                                </div>
+                            </div>
+                            <button type="button" class="rv-btn rv-btn-outline rv-btn-sm rv-doc-search-btn" id="ea-billing-search" title="Buscar RUC">
+                                <i class="fas fa-search rv-doc-search-btn-icon"></i>
+                                <span class="rv-doc-search-btn-spinner" aria-hidden="true"></span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="rv-form-group">
+                        <label for="ea-business">Razón social</label>
+                        <div class="rv-e-input-wrap">
+                            <i class="fas fa-building rv-e-input-icon"></i>
+                            <input id="ea-business" class="rv-form-control rv-e-input-pad text-uppercase" autocomplete="off" placeholder="Razón social del RUC">
+                        </div>
+                    </div>
+                    <div class="rv-form-group rv-pass-span-2">
+                        <label for="ea-address">Dirección fiscal</label>
+                        <div class="rv-e-input-wrap">
+                            <i class="fas fa-map-marker-alt rv-e-input-icon"></i>
+                            <input id="ea-address" class="rv-form-control rv-e-input-pad text-uppercase" autocomplete="off" placeholder="Dirección del RUC">
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="rv-guide-card rv-pass-card rv-pass-journey">
+                <div class="rv-guide-card-head">
+                    <span class="rv-guide-card-head-title"><i class="fas fa-route"></i> Viaje y pago</span>
+                </div>
+                <div class="rv-pass-fields">
+                    <div class="rv-form-group">
+                        <label for="ea-origin">Origen</label>
+                        <div class="rv-e-input-wrap">
+                            <i class="fas fa-map-marker-alt rv-e-input-icon"></i>
+                            <select id="ea-origin" class="rv-form-control rv-e-input-pad" required disabled>
+                                <option value="{{ origin.id }}" selected>{{ origin.name }}</option>
+                            </select>
+                            <input type="hidden" id="ea-origin-hidden" name="origin_id" value="{{ origin.id }}">
+                        </div>
+                    </div>
+                    <div class="rv-form-group">
+                        <label for="ea-destination">Destino</label>
+                        <div class="rv-e-input-wrap">
+                            <i class="fas fa-flag-checkered rv-e-input-icon"></i>
+                            <select id="ea-destination" class="rv-form-control rv-e-input-pad" required>
+                                <option value="">Seleccione</option>
+                                {% if programming_route %}
+                                    {% for stop in route_stops %}
+                                    <option value="{{ stop.name }}">{{ stop.name }}</option>
+                                    {% endfor %}
+                                    <option value="{{ programming_route.destination.name }}" selected>{{ programming_route.destination.name }}</option>
+                                {% else %}
+                                    {% for s in subsidiaries %}
+                                    <option value="{{ s.name }}">{{ s.name }}</option>
+                                    {% endfor %}
+                                {% endif %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="rv-form-group">
+                        <label for="ea-payment">Pago</label>
+                        <div class="rv-e-input-wrap">
+                            <i class="fas fa-wallet rv-e-input-icon"></i>
+                            <select id="ea-payment" class="rv-form-control rv-e-input-pad">
+                                {% for code, label in payments.items %}
+                                <option value="{{ code }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="rv-form-group">
+                        <label for="ea-price">Importe</label>
+                        <div class="rv-e-input-wrap">
+                            <i class="fas fa-money-bill-wave rv-e-input-icon"></i>
+                            <input id="ea-price" class="rv-form-control rv-e-input-pad" required type="number" min="0" step="0.01" placeholder="0.00">
+                        </div>
+                    </div>
+                </div>
+                <div class="rv-pass-actions">
+                    <button type="submit" class="rv-btn rv-btn-primary" id="ea-sell" disabled>
+                        <i class="fas fa-ticket-alt"></i> Emitir pasaje
+                    </button>
+                    <button type="button" class="rv-btn rv-btn-outline" id="ea-reserve" disabled>
+                        <i class="fas fa-clock"></i> Reservar
+                    </button>
+                    <button type="button" class="rv-btn rv-btn-outline" id="ea-release" disabled>
+                        <i class="fas fa-unlock"></i> Liberar
+                    </button>
+                </div>
+                <p class="rv-pass-note" id="ea-form-note">{{ stats.free }} libres · {{ stats.sold }} vendidos · {{ stats.reserved }} reservas</p>
+            </section>
+
+            <section class="rv-guide-card rv-pass-card rv-pass-charges-card">
+                <div class="rv-guide-card-head">
+                    <span class="rv-guide-card-head-title"><i class="fas fa-coins"></i> Cobro del viaje</span>
+                    <span class="rv-pass-card-hint">Manifiesto y cuota de esta programación</span>
+                </div>
+                <div class="rv-pass-charges">
+                    <div class="rv-form-group">
+                        <label for="ea-manifest">Monto de manifiesto</label>
+                        <div class="rv-e-input-wrap">
+                            <i class="fas fa-file-invoice rv-e-input-icon"></i>
+                            <input id="ea-manifest" class="rv-form-control rv-e-input-pad" type="number" min="0" step="0.01" value="{{ programming.manifest_amount|stringformat:'.2f' }}">
+                        </div>
+                    </div>
+                    <div class="rv-form-group">
+                        <label for="ea-quota">Cuota diaria</label>
+                        <div class="rv-e-input-wrap">
+                            <i class="fas fa-coins rv-e-input-icon"></i>
+                            <input id="ea-quota" class="rv-form-control rv-e-input-pad" type="number" min="0" step="0.01" value="{{ programming.daily_quota|stringformat:'.2f' }}">
+                        </div>
+                    </div>
+                    <button type="button" class="rv-btn rv-btn-primary rv-pass-charges-save" id="ea-save-fees">
+                        <i class="fas fa-save"></i> Guardar
+                    </button>
+                </div>
+            </section>
+
+            <section class="rv-guide-card rv-pass-card rv-pass-liquidation">
+                <div class="rv-guide-card-head rv-pass-liquidation-head">
+                    <span class="rv-guide-card-head-title"><i class="fas fa-cash-register"></i> Liquidaciones</span>
+                    {% if liquidation %}
+                    <span class="rv-pass-liquidation-total">S/ {{ liquidation_total|floatformat:2 }}</span>
+                    {% endif %}
+                </div>
+                {% if liquidation %}
+                <div class="rv-pass-liq-board">
+                    {% for item in liquidation %}
+                    <article class="rv-pass-liq-method">
+                        <header class="rv-pass-liq-method-head">
+                            <span class="rv-pass-liq-dot rv-pass-liq-dot-{{ item.code|lower }}"><i class="{{ item.icon }}"></i></span>
+                            <strong>{{ item.label }}</strong>
+                            <em>{{ item.count }} pasaje{{ item.count|pluralize:"s" }}</em>
+                        </header>
+                        <table class="rv-pass-liq-table">
+                            <thead>
+                            <tr>
+                                <th>Cant.</th>
+                                <th>Precio</th>
+                                <th>Total</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            {% for line in item.lines %}
+                            <tr>
+                                <td>{{ line.count }}</td>
+                                <td>S/ {{ line.unit|floatformat:2 }}</td>
+                                <td>S/ {{ line.total|floatformat:2 }}</td>
+                            </tr>
+                            {% endfor %}
+                            </tbody>
+                            <tfoot>
+                            <tr>
+                                <td colspan="2">Total {{ item.label }}</td>
+                                <td>S/ {{ item.total|floatformat:2 }}</td>
+                            </tr>
+                            </tfoot>
+                        </table>
+                    </article>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="rv-pass-liq-empty">Aún no hay pagos registrados en este viaje.</p>
+                {% endif %}
+            </section>
+        </form>
+
+        <aside class="rv-pass-sale-side">
+            <div class="rv-pass-side-grid">
+                <section class="rv-guide-card rv-pass-card rv-pass-programming-card">
+                    <div class="rv-guide-card-head">
+                        <span class="rv-guide-card-head-title"><i class="fas fa-route"></i> Programación</span>
+                    </div>
+                    <div class="rv-pass-journey-banner">
+                        <div>
+                            <span>Ruta</span>
+                            <strong id="ea-route-side">{% if origin %}{{ origin.name }}{% elif programming.subsidiary %}{{ programming.subsidiary.name }}{% else %}Ruta del viaje{% endif %}</strong>
+                        </div>
+                        <div>
+                            <span>Salida</span>
+                            <strong>{{ programming.departure_date|date:"d/m/Y" }}{% if programming.truck_exit %} · {{ programming.truck_exit|date:"H:i" }}{% endif %}</strong>
+                        </div>
+                        <div>
+                            <span>Unidad</span>
+                            <strong>{% if programming.truck %}{{ programming.truck.license_plate }}{% else %}Sin unidad{% endif %}</strong>
+                        </div>
+                        <div>
+                            <span>Conductor</span>
+                            <strong>{{ programming.support_pilot|default:"Sin conductor" }}</strong>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="rv-guide-card rv-pass-card rv-pass-croquis-card">
+                    <div class="rv-guide-card-head rv-pass-croquis-head">
+                        <span class="rv-guide-card-head-title"><i class="fas fa-th"></i> Croquis de la unidad</span>
+                        <div class="rv-pass-stats">
+                            <span class="rv-pass-chip rv-pass-chip-free">{{ stats.free }} libres</span>
+                            <span class="rv-pass-chip rv-pass-chip-hold">{{ stats.reserved }} reservas</span>
+                            <span class="rv-pass-chip rv-pass-chip-sold">{{ stats.sold }} vendidos</span>
+                        </div>
+                    </div>
+                    <div class="rv-pass-seatbar">
+                        <div>
+                            <span>Asiento</span>
+                            <b id="ea-seat-label">—</b>
+                        </div>
+                        <span class="rv-pass-pill" id="ea-seat-state">Seleccione un asiento</span>
+                    </div>
+                    {% if show_floors %}
+                    <div class="rv-pass-floors">
+                        {% for floor in floors %}
+                        <button type="button" class="ea-floor-tab {% if forloop.first %}is-on{% endif %}" data-floor="{{ floor.number }}">{{ floor.label }}</button>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                    {% for floor in floors %}
+                    <div class="rv-pass-cabin rv-pass-cabin-{{ cabin|default:'van' }}" data-floor-panel="{{ floor.number }}" {% if not forloop.first %}hidden{% endif %}>
+                        <div class="rv-pass-windshield">Frente</div>
+                        {% for row in floor.rows %}
+                        <div class="rv-pass-row" style="--cols: {{ row.cols }}">
+                            {% for cell in row.cells %}
+                                {% if cell.kind == 'A' or cell.kind == 'E' %}
+                                <span class="rv-pass-gap" style="grid-column: span {{ cell.span|default:1 }}"></span>
+                                {% elif cell.kind == 'S' %}
+                                <button type="button"
+                                        class="rv-pass-seat ea-seat {% if cell.status == 'V' %}is-sold{% elif cell.status == 'R' %}is-reserved{% else %}is-free{% endif %}"
+                                        data-seat-id="{{ cell.seat_id }}"
+                                        data-label="{{ cell.label }}"
+                                        data-status="{{ cell.status }}"
+                                        data-passenger="{{ cell.passenger }}"
+                                        data-ticket="{{ cell.ticket_id|default:'' }}"
+                                        title="{% if cell.passenger %}{{ cell.passenger }}{% if cell.destination %} · {{ cell.destination }}{% endif %}{% else %}Asiento {{ cell.label }}{% endif %}"
+                                        {% if cell.status == 'V' %}disabled{% endif %}
+                                        style="grid-column: span {{ cell.span|default:1 }}">{{ cell.label }}</button>
+                                {% elif cell.kind == 'D' %}
+                                <span class="rv-pass-seat is-driver" style="grid-column: span {{ cell.span|default:1 }}">Conductor</span>
+                                {% elif cell.kind == 'P' %}
+                                <span class="rv-pass-seat is-door" style="grid-column: span {{ cell.span|default:1 }}">Puerta</span>
+                                {% elif cell.kind == 'B' %}
+                                <span class="rv-pass-seat is-bath">Baño</span>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endfor %}
+                    <div class="rv-pass-legend">
+                        <span><i class="lg-free"></i> Libre</span>
+                        <span><i class="lg-hold"></i> Reservado</span>
+                        <span><i class="lg-sold"></i> Vendido</span>
+                    </div>
+                </section>
+            </div>
+        </aside>
+    </div>
+
+    <section class="rv-guide-card rv-pass-card rv-guide-card-full rv-pass-issued-card">
+        <div class="rv-guide-card-head">
+            <span class="rv-guide-card-head-title"><i class="fas fa-ticket-alt"></i> Pasajes emitidos</span>
+            {% if tickets %}
+            <span class="rv-pass-issued-count">{{ tickets|length }} pasaje{{ tickets|length|pluralize:"s" }}</span>
+            {% endif %}
+        </div>
+        <div class="rv-pass-table-wrap">
+            <table class="rv-pass-table rv-pass-issued-table">
+                <thead>
+                <tr>
+                    <th><i class="fas fa-hashtag"></i> Boleto</th>
+                    <th><i class="fas fa-chair"></i> Asiento</th>
+                    <th><i class="fas fa-user"></i> Pasajero</th>
+                    <th><i class="fas fa-route"></i> Ruta</th>
+                    <th><i class="fas fa-money-bill-wave"></i> Importe</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for ticket in tickets %}
+                <tr>
+                    <td><span class="rv-pass-issued-code">{{ ticket.code }}</span></td>
+                    <td><span class="rv-pass-issued-seat">{{ ticket.seat.cell.label }}</span></td>
+                    <td class="rv-pass-issued-pax">{{ ticket.passenger_name }}</td>
+                    <td class="rv-pass-issued-route">
+                        <span>{{ ticket.origin.name }}</span>
+                        <i class="fas fa-long-arrow-alt-right rv-pass-issued-arrow"></i>
+                        <span>{{ ticket.destination_name }}</span>
+                    </td>
+                    <td><span class="rv-pass-issued-price">S/ {{ ticket.price }}</span></td>
+                    <td class="rv-pass-issued-actions">
+                        <a class="rv-btn rv-btn-outline rv-pass-issued-btn" target="_blank" href="{% url 'comercial:passenger_ticket_print' ticket.id %}" title="Imprimir pasaje">
+                            <i class="fas fa-print"></i><span>Imprimir</span>
+                        </a>
+                        <button type="button" class="rv-btn rv-pass-issued-btn rv-pass-issued-cancel ea-cancel" data-ticket="{{ ticket.id }}" title="Anular pasaje">
+                            <i class="fas fa-times"></i><span>Anular</span>
+                        </button>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr class="rv-pass-issued-empty-row">
+                    <td colspan="6">
+                        <div class="rv-pass-issued-empty">
+                            <i class="fas fa-ticket-alt"></i>
+                            <p>Aún no hay pasajes emitidos en este viaje</p>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}
+{% block extrajs %}
+<script>
+(function () {
+    const root = document.getElementById('ea-board');
+    const form = document.getElementById('ea-sale-form');
+    if (!root || !form) return;
+
+    const csrf = root.dataset.csrf;
+    const billingInput = document.getElementById('ea-billing');
+    const docType = document.getElementById('ea-doc-type');
+    const docNumber = document.getElementById('ea-doc-number');
+    const docGroup = document.getElementById('ea-doc-group');
+    const docSearch = document.getElementById('ea-doc-search');
+    const docHint = document.getElementById('ea-doc-hint');
+    const nameInput = document.getElementById('ea-name');
+    const docInline = document.getElementById('ea-doc-inline');
+    const serialInput = document.getElementById('ea-serial');
+    const corrInput = document.getElementById('ea-corr');
+    const billingFields = document.getElementById('ea-billing-fields');
+    const billingRuc = document.getElementById('ea-billing-ruc');
+    const billingGroup = document.getElementById('ea-billing-group');
+    const billingSearch = document.getElementById('ea-billing-search');
+    const businessInput = document.getElementById('ea-business');
+    const addressInput = document.getElementById('ea-address');
+    const billingOptions = Array.from(document.querySelectorAll('.rv-pass-billing-opt'));
+    const DOC_LENGTH = {'1': 8, '6': 11, '4': 12, '7': 12};
+    const DOC_HINT = {
+        '1': 'DNI · 8 dígitos',
+        '6': 'RUC · 11 dígitos',
+        '4': 'Carné de extranjería',
+        '7': 'Pasaporte'
+    };
+    let selected = null;
+    let searching = false;
+    let searchingBilling = false;
+
+    function toast(ok, msg) {
+        if (window.toastr) toastr[ok ? 'success' : 'error'](msg);
+        else alert(msg);
+    }
+
+    async function post(url, body) {
+        const res = await fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
+            body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        if (!res.ok || data.success === false) throw new Error(data.message || 'No se pudo completar.');
+        return data;
+    }
+
+    function currentBilling() {
+        const value = billingInput.value;
+        return value === 'F' || value === 'T' ? value : 'B';
+    }
+
+    function applyDocLength() {
+        const type = docType.value;
+        const len = DOC_LENGTH[type];
+        if (len) docNumber.setAttribute('maxlength', len);
+        else docNumber.removeAttribute('maxlength');
+        docNumber.setAttribute('inputmode', (type === '1' || type === '6') ? 'numeric' : 'text');
+        if (docHint) docHint.textContent = DOC_HINT[type] || 'Busque el documento y presione Enter';
+    }
+
+    function fillSeries(code) {
+        const suffix = code === 'F' ? 'F' : (code === 'T' ? 'T' : 'B');
+        if (serialInput) serialInput.value = docInline.dataset['serial' + suffix] || '';
+        if (corrInput) corrInput.value = docInline.dataset['corr' + suffix] || '';
+    }
+
+    function setBilling(code) {
+        code = code === 'F' || code === 'T' ? code : 'B';
+        billingInput.value = code;
+        billingOptions.forEach(function (btn) {
+            btn.classList.toggle('is-on', btn.dataset.billing === code);
+        });
+        const isInvoice = code === 'F';
+        billingFields.hidden = !isInvoice;
+        billingRuc.required = isInvoice;
+        businessInput.required = isInvoice;
+        addressInput.required = isInvoice;
+        fillSeries(code);
+    }
+
+    function paintSelection(button) {
+        document.querySelectorAll('.ea-seat.is-selected').forEach(function (el) {
+            el.classList.remove('is-selected');
+        });
+        selected = button;
+        const status = button ? button.dataset.status : '';
+        document.getElementById('ea-seat-id').value = button ? button.dataset.seatId : '';
+        document.getElementById('ea-seat-label').textContent = button ? button.dataset.label : '—';
+        const state = document.getElementById('ea-seat-state');
+        state.textContent = !button ? 'Seleccione un asiento' : (status === 'R' ? 'Reservado' : 'Libre');
+        if (button) button.classList.add('is-selected');
+        document.getElementById('ea-sell').disabled = !button;
+        document.getElementById('ea-reserve').disabled = !button || status !== 'L';
+        const releaseButton = document.getElementById('ea-release');
+        releaseButton.disabled = !button;
+        releaseButton.classList.toggle('is-ready', !!button);
+        if (status === 'R') {
+            releaseButton.innerHTML = '<i class="fas fa-unlock"></i> Liberar reserva';
+            releaseButton.title = 'Quitar la reserva y dejar el asiento libre';
+        } else {
+            releaseButton.innerHTML = '<i class="fas fa-times"></i> Liberar';
+            releaseButton.title = button ? 'Quitar este asiento de la selección' : 'Seleccione un asiento';
+        }
+        if (button && button.dataset.passenger && status === 'R') {
+            nameInput.value = button.dataset.passenger;
+            nameInput.dispatchEvent(new Event('input', {bubbles: true}));
+        }
+    }
+
+    function paintRoute() {
+        const originHidden = document.getElementById('ea-origin-hidden');
+        const origin = document.getElementById('ea-origin');
+        const destination = document.getElementById('ea-destination');
+        const originName = originHidden
+            ? (origin && origin.options[0] ? origin.options[0].textContent.trim() : '')
+            : (origin && origin.selectedIndex >= 0 ? origin.options[origin.selectedIndex].textContent.trim() : '');
+        const destinationName = destination && destination.value
+            ? destination.options[destination.selectedIndex].textContent.trim() : '';
+        const route = document.getElementById('ea-route-side');
+        if (!route) return;
+        route.textContent = destinationName
+            ? (originName + '  →  ' + destinationName)
+            : (originName || 'Ruta del viaje');
+    }
+
+    function fillLookup(data) {
+        if (!data || !data.found) {
+            toast(false, (data && data.message) || 'No se encontró el documento.');
+            return;
+        }
+        const type = data.document_type ? String(data.document_type) : '';
+        const hasOption = type && Array.from(docType.options).some(function (option) {
+            return option.value === type;
+        });
+        if (hasOption) {
+            docType.value = type;
+            applyDocLength();
+        }
+        if (data.name) {
+            nameInput.value = data.name;
+            nameInput.dispatchEvent(new Event('input', {bubbles: true}));
+        }
+        toast(true, data.source === 'bd' ? 'Cliente encontrado en la base.' : 'Documento consultado en línea.');
+    }
+
+    function fillBillingLookup(data) {
+        if (!data || !data.found) {
+            toast(false, (data && data.message) || 'No se encontró el RUC.');
+            return;
+        }
+        const business = data.business_name || data.name || '';
+        if (business) businessInput.value = business;
+        if (data.address) addressInput.value = data.address;
+        businessInput.dispatchEvent(new Event('input', {bubbles: true}));
+        addressInput.dispatchEvent(new Event('input', {bubbles: true}));
+        toast(true, 'Datos de facturación cargados.');
+    }
+
+    async function lookupDocument() {
+        const number = docNumber.value.trim();
+        if (!number) {
+            toast(false, 'Ingrese el número de documento.');
+            return;
+        }
+        if (searching) return;
+        const type = docType.value;
+        if (type === '1' && !/^\d{8}$/.test(number)) {
+            toast(false, 'El DNI debe tener 8 dígitos.');
+            return;
+        }
+        if (type === '6' && !/^\d{11}$/.test(number)) {
+            toast(false, 'El RUC debe tener 11 dígitos.');
+            return;
+        }
+        searching = true;
+        docGroup.classList.add('is-searching');
+        docSearch.disabled = true;
+        try {
+            const res = await fetch(
+                root.dataset.lookup + '?document=' + encodeURIComponent(number) + '&type=' + encodeURIComponent(type),
+                {credentials: 'same-origin'}
+            );
+            fillLookup(await res.json());
+        } finally {
+            searching = false;
+            docGroup.classList.remove('is-searching');
+            docSearch.disabled = false;
+        }
+    }
+
+    async function lookupBilling() {
+        const number = billingRuc.value.trim();
+        if (!number) {
+            toast(false, 'Ingrese el RUC de la factura.');
+            return;
+        }
+        if (!/^\d{11}$/.test(number)) {
+            toast(false, 'El RUC debe tener 11 dígitos.');
+            return;
+        }
+        if (searchingBilling) return;
+        searchingBilling = true;
+        billingGroup.classList.add('is-searching');
+        billingSearch.disabled = true;
+        try {
+            const res = await fetch(
+                root.dataset.lookup + '?document=' + encodeURIComponent(number) + '&type=6',
+                {credentials: 'same-origin'}
+            );
+            fillBillingLookup(await res.json());
+        } finally {
+            searchingBilling = false;
+            billingGroup.classList.remove('is-searching');
+            billingSearch.disabled = false;
+        }
+    }
+
+    billingOptions.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            setBilling(this.dataset.billing);
+        });
+    });
+    docType.addEventListener('change', applyDocLength);
+    docSearch.addEventListener('click', function () {
+        lookupDocument().catch(function (error) { toast(false, error.message); });
+    });
+    docNumber.addEventListener('keydown', function (event) {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        event.stopPropagation();
+        lookupDocument().catch(function (error) { toast(false, error.message); });
+    });
+    docNumber.addEventListener('input', function () {
+        const len = DOC_LENGTH[docType.value];
+        if (len && this.value.length > len) this.value = this.value.slice(0, len);
+    });
+    billingSearch.addEventListener('click', function () {
+        lookupBilling().catch(function (error) { toast(false, error.message); });
+    });
+    billingRuc.addEventListener('keydown', function (event) {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        event.stopPropagation();
+        lookupBilling().catch(function (error) { toast(false, error.message); });
+    });
+    billingRuc.addEventListener('input', function () {
+        this.value = this.value.replace(/\D/g, '').slice(0, 11);
+    });
+    document.querySelectorAll('.ea-floor-tab').forEach(function (tab) {
+        tab.addEventListener('click', function () {
+            document.querySelectorAll('.ea-floor-tab').forEach(function (el) {
+                el.classList.remove('is-on');
+            });
+            this.classList.add('is-on');
+            document.querySelectorAll('[data-floor-panel]').forEach(function (panel) {
+                panel.hidden = panel.dataset.floorPanel !== this.dataset.floor;
+            });
+        });
+    });
+    document.querySelectorAll('.ea-seat[data-seat-id]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            if (selected === this && this.dataset.status !== 'R') {
+                paintSelection(null);
+                return;
+            }
+            paintSelection(this);
+        });
+    });
+    document.getElementById('ea-destination').addEventListener('change', paintRoute);
+    const originEl = document.getElementById('ea-origin');
+    if (originEl && !originEl.disabled) {
+        originEl.addEventListener('change', paintRoute);
+    }
+    document.getElementById('ea-save-fees').addEventListener('click', async function () {
+        try {
+            const data = await post(root.dataset.fees, {
+                manifest_amount: document.getElementById('ea-manifest').value,
+                daily_quota: document.getElementById('ea-quota').value,
+            });
+            toast(true, data.message);
+        } catch (error) { toast(false, error.message); }
+    });
+    form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        if (!selected) {
+            toast(false, 'Seleccione un asiento.');
+            return;
+        }
+        const passengerName = nameInput.value.trim();
+        if (passengerName.length < 3) {
+            toast(false, 'Ingrese el nombre del pasajero.');
+            return;
+        }
+        const documentNumber = docNumber.value.trim();
+        if (!documentNumber) {
+            toast(false, 'Ingrese el número de documento del pasajero.');
+            return;
+        }
+        const billing = currentBilling();
+        const ruc = billingRuc.value.trim();
+        if (billing === 'F') {
+            if (!/^\d{11}$/.test(ruc)) {
+                toast(false, 'Ingrese el RUC de la factura (11 dígitos).');
+                return;
+            }
+            if (businessInput.value.trim().length < 3) {
+                toast(false, 'Ingrese la razón social.');
+                return;
+            }
+            if (addressInput.value.trim().length < 3) {
+                toast(false, 'Ingrese la dirección fiscal.');
+                return;
+            }
+        }
+        const button = document.getElementById('ea-sell');
+        button.disabled = true;
+        try {
+            const data = await post(root.dataset.sell, {
+                seat_id: selected.dataset.seatId,
+                passenger_name: passengerName,
+                document_type: docType.value,
+                document_number: documentNumber,
+                billing_document: billing === 'F' ? ruc : '',
+                business_name: billing === 'F' ? businessInput.value.trim() : '',
+                address: billing === 'F' ? addressInput.value.trim() : '',
+                origin_id: document.getElementById('ea-origin-hidden').value,
+                destination_name: document.getElementById('ea-destination').value,
+                price: document.getElementById('ea-price').value,
+                payment_method: document.getElementById('ea-payment').value,
+                billing: billing,
+            });
+            toast(true, data.message);
+            if (data.warning) toast(false, data.warning);
+            if (data.print_url) window.open(data.print_url, '_blank');
+            setTimeout(function () { location.reload(); }, 700);
+        } catch (error) {
+            toast(false, error.message);
+            button.disabled = false;
+        }
+    });
+    document.getElementById('ea-reserve').addEventListener('click', async function () {
+        if (!selected) return;
+        try {
+            const data = await post(root.dataset.reserve, {
+                seat_id: selected.dataset.seatId,
+                name: nameInput.value.trim(),
+            });
+            toast(true, data.message);
+            setTimeout(function () { location.reload(); }, 500);
+        } catch (error) { toast(false, error.message); }
+    });
+    document.getElementById('ea-release').addEventListener('click', async function () {
+        if (!selected) return;
+        if (selected.dataset.status !== 'R') {
+            paintSelection(null);
+            toast(true, 'Selección liberada.');
+            return;
+        }
+        try {
+            const data = await post(root.dataset.release, {seat_id: selected.dataset.seatId});
+            toast(true, data.message);
+            setTimeout(function () { location.reload(); }, 500);
+        } catch (error) { toast(false, error.message); }
+    });
+    document.querySelectorAll('.ea-cancel').forEach(function (button) {
+        button.addEventListener('click', async function () {
+            if (!confirm('¿Anular este pasaje y liberar el asiento?')) return;
+            try {
+                const data = await post(root.dataset.cancel, {
+                    ticket_id: this.dataset.ticket,
+                    motive: 'Anulación en ventanilla',
+                });
+                toast(true, data.message);
+                setTimeout(function () { location.reload(); }, 500);
+            } catch (error) { toast(false, error.message); }
+        });
+    });
+
+    applyDocLength();
+    paintRoute();
+    setBilling('B');
+})();
+</script>
+{% endblock %}

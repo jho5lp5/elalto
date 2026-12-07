@@ -1,0 +1,781 @@
+{% extends 'home.html' %}
+{% load static %}
+
+{% block title %}Asignación a programación — El Alto{% endblock %}
+
+{% block body %}
+<div class="rv-page rv-assignment-page"
+     data-url-assign="{% url 'comercial:assign_order_guide' %}"
+     data-url-manifest="{% url 'comercial:create_cargo_manifest' %}"
+     data-url-unassign="{% url 'comercial:unassign_order_guide' %}"
+     data-csrf="{{ csrf_token }}"
+     data-subsidiary-destinations="{{ manifest_subsidiary_destinations_json|default:'[]' }}">
+
+    <header class="rv-assignment-hero">
+        <div>
+            <p class="rv-assignment-eyebrow">Operaciones · Encomiendas</p>
+            <h1>Asignación de órdenes a programación</h1>
+            
+        </div>
+    </header>
+
+    <ol class="rv-assignment-flow">
+        <li class="rv-assignment-flow-step is-active">
+            <span class="rv-assignment-flow-num">1</span>
+            <div>
+                <strong>Órdenes pendientes</strong>
+                <small>Asigne a la programación del viaje</small>
+            </div>
+        </li>
+        <li class="rv-assignment-flow-step">
+            <span class="rv-assignment-flow-num">2</span>
+            <div>
+                <strong>Órdenes asignadas al viaje</strong>
+                <small>Quedan ligadas a la programación, sin guía de remisión</small>
+            </div>
+        </li>
+        <li class="rv-assignment-flow-step">
+            <span class="rv-assignment-flow-num">3</span>
+            <div>
+                <strong>Manifiesto de carga</strong>
+                <small>Agrupa las órdenes del viaje</small>
+            </div>
+        </li>
+    </ol>
+
+    <div class="rv-assignment-shell">
+        <section class="rv-assignment-prog-section">
+            <div class="rv-assignment-prog-toolbar">
+                <div>
+                    <h2>Programación</h2>
+                    <p class="rv-assignment-prog-sub">
+                        {% if programmings %}
+                            Programaciones de pasajeros y de encomiendas. Cualquiera sirve para asignar la carga.
+                            {% if programmings|length > 1 %}Hay {{ programmings|length }}. Seleccione una.{% endif %}
+                        {% else %}
+                            No hay programaciones para esta fecha.
+                        {% endif %}
+                    </p>
+                </div>
+                <div class="rv-assignment-prog-toolbar-actions">
+                    <form method="get" class="rv-assignment-date-form">
+                        <label for="assignment-date">Fecha</label>
+                        <input type="date" id="assignment-date" name="date"
+                               value="{{ search_date|date:'Y-m-d' }}" onchange="this.form.submit()">
+                        <input type="hidden" name="programming" id="assignment-programming"
+                               value="{{ selected_programming_id|default:'' }}">
+                    </form>
+                    {% if programmings|length > 1 %}
+                    <div class="rv-assignment-prog-select-wrap">
+                        <label for="programming-select">Elegir programación</label>
+                        <select id="programming-select" class="rv-assignment-prog-select">
+                            {% for p in programmings %}
+                            <option value="{{ p.id }}" {% if p.is_selected %}selected{% endif %}>
+                                #{{ p.id }}
+                                · {{ p.get_service_type_display }}
+                                · {% if p.truck %}{{ p.truck.license_plate }}{% else %}Sin unidad{% endif %}
+                                · {% if p.truck_exit %}{{ p.truck_exit|date:"H:i" }}{% else %}Sin hora{% endif %}
+                                · {{ p.support_pilot|default:'Sin conductor' }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if programmings %}
+            <div class="rv-assignment-prog-cards" id="programming-list">
+                {% for p in programmings %}
+                <article class="rv-assignment-prog-card {% if p.is_selected %}is-selected{% endif %}"
+                         data-programming-id="{{ p.id }}"
+                         data-pilot="{{ p.support_pilot|default:'' }}"
+                         data-copilot="{{ p.support_copilot|default:'' }}"
+                         data-plate="{% if p.truck %}{{ p.truck.license_plate }}{% endif %}"
+                         data-turn="{% if p.truck_exit %}{{ p.truck_exit|date:'H:i' }}{% endif %}"
+                         data-observation="{{ p.observation|default:'' }}"
+                         data-status="{{ p.get_status_display }}"
+                         data-has-manifest="{% if p.cargo_manifest %}1{% else %}0{% endif %}"
+                         data-order-count="{{ p.assigned_count|default:0 }}"
+                         data-route-destination="{{ p.route_destination|default:'' }}"
+                         data-destinations="{{ p.manifest_destinations_json|default:'[]' }}"
+                         data-manifest-destination="{% if p.cargo_manifest %}{{ p.cargo_manifest.destination_label }}{% endif %}"
+                         {% if p.is_selected %}style="display:block;"{% else %}style="display:none;"{% endif %}>
+                    <div class="rv-assignment-prog-card-head">
+                        <div>
+                            <span class="rv-assignment-prog-id">#{{ p.id }}</span>
+                            <strong class="rv-assignment-prog-plate">
+                                {% if p.truck %}{{ p.truck.license_plate }}{% else %}Sin unidad{% endif %}
+                            </strong>
+                        </div>
+                        <div class="rv-assignment-prog-tags">
+                            <span class="rv-tag {% if p.service_type == 'V' %}rv-tag-route{% else %}rv-tag-ok{% endif %}">
+                                {{ p.get_service_type_display }}
+                            </span>
+                            <span class="rv-tag {% if p.status == 'R' %}rv-tag-route{% else %}rv-tag-muted{% endif %}">
+                                {{ p.get_status_display }}
+                            </span>
+                            <span class="rv-tag rv-tag-muted">{{ p.assigned_count|default:0 }} órdenes</span>
+                            {% if p.cargo_manifest %}<span class="rv-tag rv-tag-ok">Manifiesto</span>{% endif %}
+                        </div>
+                    </div>
+                    <dl class="rv-assignment-prog-meta">
+                        <div>
+                            <dt>Hora salida</dt>
+                            <dd>{% if p.truck_exit %}{{ p.truck_exit|date:"H:i" }}{% else %}—{% endif %}</dd>
+                        </div>
+                        <div>
+                            <dt>Salida</dt>
+                            <dd>{% if p.departure_date %}{{ p.departure_date|date:"d/m/Y" }}{% else %}—{% endif %}</dd>
+                        </div>
+                        <div>
+                            <dt>Llegada</dt>
+                            <dd>{% if p.arrival_date %}{{ p.arrival_date|date:"d/m/Y" }}{% else %}—{% endif %}</dd>
+                        </div>
+                        <div>
+                            <dt>Sede</dt>
+                            <dd>{% if p.subsidiary %}{{ p.subsidiary.name }}{% else %}—{% endif %}</dd>
+                        </div>
+                        <div>
+                            <dt>Destino de ruta</dt>
+                            <dd>{{ p.route_destination|default:'—' }}</dd>
+                        </div>
+                        <div>
+                            <dt>Conductor</dt>
+                            <dd>{{ p.support_pilot|default:'—' }}</dd>
+                        </div>
+                        <div>
+                            <dt>Copiloto</dt>
+                            <dd>{{ p.support_copilot|default:'—' }}</dd>
+                        </div>
+                        <div>
+                            <dt>Unidad</dt>
+                            <dd>
+                                {% if p.truck %}
+                                    {% if p.truck.truck_model %}
+                                        {{ p.truck.truck_model.truck_brand.name }} {{ p.truck.truck_model.name }}
+                                    {% else %}
+                                        {{ p.truck.get_drive_type_display }}
+                                    {% endif %}
+                                {% else %}—{% endif %}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Servicio</dt>
+                            <dd>{{ p.get_service_type_display }}</dd>
+                        </div>
+                    </dl>
+                    {% if p.observation %}
+                    <p class="rv-assignment-prog-note"><strong>Obs:</strong> {{ p.observation }}</p>
+                    {% endif %}
+                </article>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="rv-assignment-empty">No hay programaciones para esta fecha.</p>
+            {% endif %}
+        </section>
+
+        <section class="rv-assignment-grid">
+            <article class="rv-assignment-panel rv-assignment-panel--wide">
+                <header>
+                    <h2>Órdenes de servicio pendientes</h2>
+                    <span class="rv-assignment-badge">{{ pending_orders|length }}</span>
+                </header>
+                <p class="rv-assignment-hint">
+                    Al asignar, la orden queda en la programación seleccionada. No se emite guía de remisión.
+                </p>
+                {% if pending_orders %}
+                <div class="rv-assignment-select-bar">
+                    <button type="button" class="rv-btn rv-btn-ghost rv-btn-sm" id="btn-toggle-select">
+                        Seleccionar todo
+                    </button>
+                    <button type="button" class="rv-btn rv-btn-primary rv-btn-sm" id="btn-assign-selected" disabled>
+                        Asignar seleccionadas (<span id="selected-count">0</span>)
+                    </button>
+                </div>
+                {% endif %}
+                <div class="rv-assignment-table-wrap">
+                    <table class="rv-assignment-table" id="pending-orders-table">
+                        <thead>
+                            <tr>
+                                <th class="rv-assignment-check-col">
+                                    <input type="checkbox" id="check-all-orders" title="Seleccionar todo">
+                                </th>
+                                <th>N° OS</th>
+                                <th>Documento</th>
+                                <th>Remitente</th>
+                                <th>Destino</th>
+                                <th>Total</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for order in pending_orders %}
+                            <tr data-order-id="{{ order.id }}">
+                                <td class="rv-assignment-check-col">
+                                    <input type="checkbox" class="js-order-check" value="{{ order.id }}">
+                                </td>
+                                <td>
+                                    <strong class="rv-assignment-os">
+                                        {% if order.order_serial and order.order_correlative %}
+                                            {{ order.order_serial }}-{{ order.order_correlative }}
+                                        {% else %}
+                                            OS-{{ order.id }}
+                                        {% endif %}
+                                    </strong>
+                                </td>
+                                <td>
+                                    {% if order.type_document == 'F' %}
+                                        <span class="rv-tag rv-tag-ok">Factura</span>
+                                        <small>{{ order.serial }}-{{ order.correlative_sale }}</small>
+                                    {% elif order.type_document == 'B' %}
+                                        <span class="rv-tag rv-tag-route">Boleta</span>
+                                        <small>{{ order.serial }}-{{ order.correlative_sale }}</small>
+                                    {% else %}
+                                        <span class="rv-tag rv-tag-muted">Orden de servicio</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% with sender=order.orderaction_set.all|first %}
+                                        {% if sender and sender.client %}{{ sender.client.names }}{% else %}{{ order.client.names|default:'—' }}{% endif %}
+                                    {% endwith %}
+                                </td>
+                                <td>
+                                    {% if order.encomienda %}
+                                        {% if order.encomienda.type_guide == 'R' %}
+                                            <span title="Ubigeo {{ order.encomienda.ubigeo_delivery }}">
+                                                {{ order.encomienda.effective_destination_label }}
+                                            </span>
+                                        {% elif order.encomienda.office_destination %}
+                                            {{ order.encomienda.office_destination.name }}
+                                        {% else %}—{% endif %}
+                                    {% else %}—{% endif %}
+                                </td>
+                                <td>S/ {{ order.total }}</td>
+                                <td>
+                                    <button type="button" class="rv-btn rv-btn-primary rv-btn-sm js-assign-order"
+                                            data-order-id="{{ order.id }}">
+                                        Asignar
+                                    </button>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="7" class="rv-assignment-empty">No hay órdenes pendientes.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+
+            <article class="rv-assignment-panel">
+                <header>
+                    <h2>Órdenes asignadas a la programación</h2>
+                    <span class="rv-assignment-badge" id="assigned-count">0</span>
+                </header>
+                <p class="rv-assignment-hint">
+                    Use <strong>Desasignar</strong> o <strong>Reasignar</strong>
+                    solo si la orden aún no está en el manifiesto.
+                </p>
+                <div class="rv-assignment-table-wrap">
+                    <table class="rv-assignment-table">
+                        <thead>
+                            <tr>
+                                <th>N° OS</th>
+                                <th>Documento</th>
+                                <th>Unidad</th>
+                                <th>Estado</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="assigned-orders-body">
+                            {% for order in assigned_orders %}
+                            <tr data-programming-id="{{ order.programming_id }}">
+                                <td>
+                                    <strong class="rv-assignment-os">
+                                        {% if order.order_serial and order.order_correlative %}
+                                            {{ order.order_serial }}-{{ order.order_correlative }}
+                                        {% else %}
+                                            OS-{{ order.id }}
+                                        {% endif %}
+                                    </strong>
+                                </td>
+                                <td>
+                                    {% if order.type_document == 'F' %}
+                                        <span class="rv-tag rv-tag-ok">Factura</span>
+                                        <small>{{ order.serial }}-{{ order.correlative_sale }}</small>
+                                    {% elif order.type_document == 'B' %}
+                                        <span class="rv-tag rv-tag-route">Boleta</span>
+                                        <small>{{ order.serial }}-{{ order.correlative_sale }}</small>
+                                    {% else %}
+                                        <span class="rv-tag rv-tag-muted">Sin comprobante</span>
+                                    {% endif %}
+                                    {% if order.status == 'T' %}<span class="rv-tag rv-tag-ok">En manifiesto</span>{% endif %}
+                                </td>
+                                <td>
+                                    {% if order.truck %}{{ order.truck.license_plate }}
+                                    {% elif order.programming.truck %}{{ order.programming.truck.license_plate }}
+                                    {% else %}—{% endif %}
+                                </td>
+                                <td>{{ order.get_status_display }}</td>
+                                <td class="rv-assignment-actions">
+                                    {% if order.status != 'T' %}
+                                    <button type="button" class="rv-btn rv-btn-ghost rv-btn-sm js-reassign"
+                                            data-order-id="{{ order.id }}"
+                                            title="Mover a la programación seleccionada">Reasignar</button>
+                                    <button type="button" class="rv-btn rv-btn-danger rv-btn-sm js-unassign"
+                                            data-order-id="{{ order.id }}"
+                                            title="Quitar de la programación y volver a pendientes">Desasignar</button>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr id="assigned-none"><td colspan="5" class="rv-assignment-empty">Sin órdenes asignadas en esta programación.</td></tr>
+                            {% endfor %}
+                            {% if assigned_orders %}
+                            <tr id="assigned-none" hidden><td colspan="5" class="rv-assignment-empty">Sin órdenes asignadas en esta programación.</td></tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+        </section>
+
+        <section class="rv-assignment-grid rv-assignment-grid--bottom">
+            <article class="rv-assignment-panel rv-assignment-panel--wide">
+                <header>
+                    <h2>Manifiesto de carga</h2>
+                    <button type="button" class="rv-btn rv-btn-accent rv-btn-sm" id="btn-create-manifest">
+                        Emitir manifiesto
+                    </button>
+                </header>
+                <div class="rv-assignment-manifest-dest">
+                    <label for="manifest-destination">Destino del manifiesto</label>
+                    <select id="manifest-destination" class="rv-assignment-prog-select">
+                        <option value="">Seleccione destino…</option>
+                    </select>
+                    <small>Queda seleccionado el destino final de la ruta. Puede cambiarlo antes de emitir.</small>
+                </div>
+                <p class="rv-assignment-hint" id="manifest-hint">
+                    Emite el manifiesto de carga con las órdenes asignadas a la programación.
+                </p>
+                <div class="rv-assignment-table-wrap">
+                    <table class="rv-assignment-table">
+                        <thead>
+                            <tr>
+                                <th>Manifiesto</th>
+                                <th>Unidad</th>
+                                <th>Destino</th>
+                                <th>Órdenes</th>
+                                <th>Bultos</th>
+                                <th>Peso</th>
+                                <th>Estado</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for m in cargo_manifests %}
+                            <tr>
+                                <td><strong>{{ m.document_number }}</strong></td>
+                                <td>{% if m.truck %}{{ m.truck.license_plate }}{% else %}—{% endif %}</td>
+                                <td>{{ m.destination_label|default:'—' }}</td>
+                                <td>{{ m.guides_count }}</td>
+                                <td>{{ m.quantity_packages }}</td>
+                                <td>{{ m.total_weight }} kg</td>
+                                <td>{{ m.get_status_display }}</td>
+                                <td>
+                                    <a class="rv-btn rv-btn-ghost rv-btn-sm" target="_blank"
+                                       href="{% url 'comercial:print_cargo_manifest' m.id %}">PDF</a>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="8" class="rv-assignment-empty">Aún no hay manifiestos de carga.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+        </section>
+    </div>
+
+    <div class="rv-loader" id="rv-loader" aria-hidden="true">
+        <div class="rv-loader-box">
+            <span class="rv-loader-spinner"></span>
+            <p class="rv-loader-msg">Procesando…</p>
+            <small class="rv-loader-sub">No cierre ni actualice la página</small>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extrajs %}
+<script>
+(function () {
+    const root = document.querySelector('.rv-assignment-page');
+    if (!root) return;
+    const csrf = root.dataset.csrf;
+    const urlAssign = root.dataset.urlAssign;
+    const urlManifest = root.dataset.urlManifest;
+    const urlUnassign = root.dataset.urlUnassign;
+    let selectedProgrammingId = null;
+
+    // ------------------------------ UI helpers ------------------------------
+    const loader = document.getElementById('rv-loader');
+
+    function showLoader(msg) {
+        if (!loader) return;
+        loader.querySelector('.rv-loader-msg').textContent = msg || 'Procesando…';
+        loader.classList.add('is-visible');
+        loader.setAttribute('aria-hidden', 'false');
+    }
+
+    function hideLoader() {
+        if (!loader) return;
+        loader.classList.remove('is-visible');
+        loader.setAttribute('aria-hidden', 'true');
+    }
+
+    function toast(ok, msg) {
+        if (window.toastr) {
+            toastr[ok ? 'success' : 'error'](msg);
+        } else {
+            alert(msg);
+        }
+    }
+
+    function showWarnings(list) {
+        (list || []).forEach(w => {
+            if (window.toastr) {
+                toastr.warning(w, 'Observación', { timeOut: 14000, extendedTimeOut: 6000, closeButton: true });
+            } else {
+                alert(w);
+            }
+        });
+    }
+
+    // Re-mostrar warnings pendientes después de recargar la página
+    try {
+        const pending = JSON.parse(sessionStorage.getItem('rvAssignWarnings') || '[]');
+        if (pending.length) {
+            showWarnings(pending);
+            sessionStorage.removeItem('rvAssignWarnings');
+        }
+    } catch (e) { /* noop */ }
+
+    function reloadWithWarnings(warnings, delayMs) {
+        if (warnings && warnings.length) {
+            try { sessionStorage.setItem('rvAssignWarnings', JSON.stringify(warnings)); } catch (e) { /* noop */ }
+        }
+        setTimeout(() => { window.location.href = pageUrl(); }, delayMs || 700);
+    }
+
+    function pageUrl() {
+        const url = new URL(window.location.href);
+        const dateInput = document.getElementById('assignment-date');
+        if (dateInput && dateInput.value) url.searchParams.set('date', dateInput.value);
+        if (selectedProgrammingId) url.searchParams.set('programming', selectedProgrammingId);
+        return url.toString();
+    }
+
+    function downloadPdf(url, filename) {
+        showLoader('Descargando PDF…');
+        fetch(url, { credentials: 'same-origin' })
+            .then(res => {
+                if (!res.ok) throw new Error('download failed');
+                return res.blob();
+            })
+            .then(blob => {
+                const blobUrl = window.URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = blobUrl;
+                link.download = filename || 'documento.pdf';
+                link.style.display = 'none';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                window.URL.revokeObjectURL(blobUrl);
+                hideLoader();
+            })
+            .catch(() => { hideLoader(); toast(false, 'No se pudo descargar el PDF'); });
+    }
+
+    // --------------------------- Programación ---------------------------
+    function parseJsonList(raw) {
+        if (!raw) return [];
+        try {
+            const parsed = JSON.parse(raw);
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function fillManifestDestinations(card) {
+        const select = document.getElementById('manifest-destination');
+        if (!select) return;
+        const fromGuides = parseJsonList(card && card.dataset.destinations);
+        const subsidiaries = parseJsonList(root.dataset.subsidiaryDestinations);
+        const current = ((card && card.dataset.manifestDestination) || '').trim().toUpperCase();
+        const routeDestination = ((card && card.dataset.routeDestination) || '').trim().toUpperCase();
+        const seen = new Set();
+        const options = [];
+
+        function addOption(label) {
+            const value = String(label || '').trim().toUpperCase();
+            if (!value || value === 'VARIOS' || value === '—' || seen.has(value)) return;
+            seen.add(value);
+            options.push(value);
+        }
+
+        addOption(routeDestination);
+        fromGuides.forEach(addOption);
+        subsidiaries.forEach(addOption);
+        addOption(current);
+
+        select.innerHTML = '<option value="">Seleccione destino…</option>' +
+            options.map(function (label) {
+                return '<option value="' + label.replace(/"/g, '&quot;') + '">' + label + '</option>';
+            }).join('');
+
+        if (routeDestination && seen.has(routeDestination)) {
+            select.value = routeDestination;
+        } else if (current && current !== 'VARIOS' && seen.has(current)) {
+            select.value = current;
+        } else if (fromGuides.length === 1) {
+            select.value = String(fromGuides[0] || '').trim().toUpperCase();
+        } else {
+            select.value = '';
+        }
+    }
+
+    function refreshAssignedRows() {
+        const rows = document.querySelectorAll('#assigned-orders-body tr[data-programming-id]');
+        let visible = 0;
+        rows.forEach(function (row) {
+            const match = String(row.dataset.programmingId) === String(selectedProgrammingId);
+            row.hidden = !match;
+            if (match) visible += 1;
+        });
+        const badge = document.getElementById('assigned-count');
+        if (badge) badge.textContent = String(visible);
+        const none = document.getElementById('assigned-none');
+        if (none) none.hidden = visible !== 0;
+    }
+
+    function selectProgramming(card) {
+        if (!card) return;
+        document.querySelectorAll('.rv-assignment-prog-card').forEach(el => {
+            el.classList.remove('is-selected');
+            el.style.display = 'none';
+        });
+        card.classList.add('is-selected');
+        card.style.display = 'block';
+        selectedProgrammingId = card.dataset.programmingId;
+        const programmingInput = document.getElementById('assignment-programming');
+        if (programmingInput) programmingInput.value = selectedProgrammingId;
+        refreshAssignedRows();
+        const orders = card.dataset.orderCount || '0';
+        const base = `Programación #${selectedProgrammingId} · ${card.dataset.plate || 'Sin placa'} · ${card.dataset.pilot || 'Sin conductor'}`;
+        const mh = document.getElementById('manifest-hint');
+        if (mh) {
+            mh.textContent = card.dataset.hasManifest === '1'
+                ? base + ` · Manifiesto emitido (${orders} órdenes). Puede volver a emitir para actualizar.`
+                : base + ` · ${orders} órdenes asignadas. Emita el manifiesto cuando complete la carga.`;
+        }
+        const sel = document.getElementById('programming-select');
+        if (sel && sel.value !== selectedProgrammingId) {
+            sel.value = selectedProgrammingId;
+        }
+        fillManifestDestinations(card);
+    }
+
+    const firstCard = document.querySelector('.rv-assignment-prog-card.is-selected')
+        || document.querySelector('.rv-assignment-prog-card');
+    if (firstCard) selectProgramming(firstCard);
+
+    const progSelect = document.getElementById('programming-select');
+    if (progSelect) {
+        progSelect.addEventListener('change', function () {
+            const card = document.querySelector(
+                '.rv-assignment-prog-card[data-programming-id="' + this.value + '"]'
+            );
+            selectProgramming(card);
+        });
+    }
+
+    // ------------------------ Selección de órdenes ------------------------
+    const orderChecks = Array.from(document.querySelectorAll('.js-order-check'));
+    const checkAll = document.getElementById('check-all-orders');
+    const toggleBtn = document.getElementById('btn-toggle-select');
+    const assignSelectedBtn = document.getElementById('btn-assign-selected');
+    const selectedCount = document.getElementById('selected-count');
+
+    function checkedIds() {
+        return orderChecks.filter(c => c.checked).map(c => c.value);
+    }
+
+    function refreshSelectionUI() {
+        const count = checkedIds().length;
+        if (selectedCount) selectedCount.textContent = count;
+        if (assignSelectedBtn) assignSelectedBtn.disabled = count === 0;
+        const allChecked = orderChecks.length > 0 && count === orderChecks.length;
+        if (checkAll) {
+            checkAll.checked = allChecked;
+            checkAll.indeterminate = count > 0 && !allChecked;
+        }
+        if (toggleBtn) toggleBtn.textContent = allChecked ? 'Deseleccionar todo' : 'Seleccionar todo';
+        orderChecks.forEach(c => c.closest('tr').classList.toggle('is-checked', c.checked));
+    }
+
+    function setAll(checked) {
+        orderChecks.forEach(c => { c.checked = checked; });
+        refreshSelectionUI();
+    }
+
+    orderChecks.forEach(c => c.addEventListener('change', refreshSelectionUI));
+    if (checkAll) checkAll.addEventListener('change', function () { setAll(this.checked); });
+    if (toggleBtn) {
+        toggleBtn.addEventListener('click', function () {
+            setAll(!(orderChecks.length && checkedIds().length === orderChecks.length));
+        });
+    }
+    refreshSelectionUI();
+
+    // --------------------------- Asignación (1..n) ---------------------------
+    function postAssign(orderIds, btn) {
+        if (!selectedProgrammingId) {
+            toast(false, 'Seleccione una programación.');
+            return;
+        }
+        const ids = Array.isArray(orderIds) ? orderIds : [orderIds];
+        if (!ids.length) {
+            toast(false, 'Seleccione al menos una orden de servicio.');
+            return;
+        }
+        const fd = new FormData();
+        fd.append('order_ids', ids.join(','));
+        fd.append('programming_id', selectedProgrammingId);
+        fd.append('csrfmiddlewaretoken', csrf);
+        if (btn) btn.disabled = true;
+        showLoader(ids.length > 1
+            ? `Asignando ${ids.length} órdenes…`
+            : 'Asignando orden…');
+        fetch(urlAssign, { method: 'POST', body: fd, credentials: 'same-origin' })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    toast(true, data.message || 'Listo');
+                    reloadWithWarnings(data.warnings, 900);
+                } else {
+                    hideLoader();
+                    toast(false, data.message || 'No se pudo asignar.');
+                    showWarnings(data.warnings);
+                    if (btn) btn.disabled = false;
+                }
+            })
+            .catch(() => { hideLoader(); toast(false, 'Error de red'); if (btn) btn.disabled = false; });
+    }
+
+    document.querySelectorAll('.js-assign-order').forEach(btn => {
+        btn.addEventListener('click', function () {
+            postAssign(this.dataset.orderId, this);
+        });
+    });
+
+    if (assignSelectedBtn) {
+        assignSelectedBtn.addEventListener('click', function () {
+            postAssign(checkedIds(), this);
+        });
+    }
+
+    document.querySelectorAll('.js-reassign').forEach(btn => {
+        btn.addEventListener('click', function () {
+            if (!selectedProgrammingId) {
+                toast(false, 'Seleccione la programación correcta.');
+                return;
+            }
+            if (!confirm('¿Reasignar esta orden a la programación seleccionada?')) return;
+            postAssign(this.dataset.orderId, this);
+        });
+    });
+
+    // ------------------------------ PDF (descarga) ------------------------------
+    document.querySelectorAll('.js-download-guide').forEach(btn => {
+        btn.addEventListener('click', function () {
+            downloadPdf(this.dataset.url, this.dataset.filename);
+        });
+    });
+
+    // ---------------- Manifiesto + envío de GRTs a 4FACT ----------------
+    const manifestBtn = document.getElementById('btn-create-manifest');
+    if (manifestBtn) {
+        manifestBtn.addEventListener('click', function () {
+            const selectedCard = document.querySelector('.rv-assignment-prog-card.is-selected');
+            if (selectedCard) selectedProgrammingId = selectedCard.dataset.programmingId;
+            if (!selectedProgrammingId) {
+                toast(false, 'Seleccione una programación.');
+                return;
+            }
+            const orderCount = parseInt((selectedCard && selectedCard.dataset.orderCount) || '0', 10);
+            if (!orderCount) {
+                toast(false, 'Esta programación no tiene órdenes asignadas. Elija la programación a la que asignó la carga.');
+                return;
+            }
+            const destSelect = document.getElementById('manifest-destination');
+            const destination = destSelect ? (destSelect.value || '').trim() : '';
+            if (!destination) {
+                toast(false, 'Seleccione el destino del manifiesto antes de emitir.');
+                if (destSelect) destSelect.focus();
+                return;
+            }
+            if (!confirm('¿Emitir el manifiesto de carga con destino ' + destination + '?')) return;
+            const fd = new FormData();
+            fd.append('programming_id', selectedProgrammingId);
+            fd.append('destination_label', destination);
+            fd.append('csrfmiddlewaretoken', csrf);
+            this.disabled = true;
+            showLoader('Emitiendo el manifiesto de carga…');
+            fetch(urlManifest, { method: 'POST', body: fd, credentials: 'same-origin' })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.success) {
+                        toast(true, data.message || 'Listo');
+                        reloadWithWarnings(data.warnings, 900);
+                    } else {
+                        hideLoader();
+                        toast(false, data.message || 'No se pudo emitir el manifiesto.');
+                        showWarnings(data.warnings);
+                        this.disabled = false;
+                    }
+                })
+                .catch(() => { hideLoader(); toast(false, 'Error de red'); this.disabled = false; });
+        });
+    }
+
+    // ------------------------------ Desasignar ------------------------------
+    document.querySelectorAll('.js-unassign').forEach(btn => {
+        btn.addEventListener('click', function () {
+            if (!confirm('¿Desasignar esta orden? Volverá a pendientes.')) return;
+            const fd = new FormData();
+            fd.append('order_id', this.dataset.orderId);
+            fd.append('csrfmiddlewaretoken', csrf);
+            this.disabled = true;
+            showLoader('Desasignando orden…');
+            fetch(urlUnassign, { method: 'POST', body: fd, credentials: 'same-origin' })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.success) {
+                        toast(true, data.message || 'Listo');
+                        setTimeout(() => { window.location.href = pageUrl(); }, 600);
+                    } else {
+                        hideLoader();
+                        toast(false, data.message || 'No se pudo desasignar.');
+                        this.disabled = false;
+                    }
+                })
+                .catch(() => { hideLoader(); toast(false, 'Error de red'); this.disabled = false; });
+        });
+    });
+})();
+</script>
+{% endblock %}

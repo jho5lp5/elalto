@@ -1,0 +1,271 @@
+{% extends 'home.html' %}
+{% load static %}
+{% block title %}Editor de croquis — El Alto{% endblock %}
+{% block body %}
+<link rel="stylesheet" href="{% static 'css/elalto-passenger.css' %}?v=camana7">
+<div class="rv-page" id="rv-plan"
+     data-save="{% url 'comercial:save_seat_layout' %}"
+     data-list="{% url 'comercial:seat_layouts' %}"
+     data-id="{{ layout.id|default:'' }}"
+     data-csrf="{{ csrf_token }}">
+    <div class="rv-page-header">
+        <div>
+            <h1><i class="fas fa-th"></i> {% if layout %}Editar croquis{% else %}Nuevo croquis{% endif %}</h1>
+            <p class="rv-page-subtitle">Elija una herramienta y haga clic en la casilla. En un asiento, escriba su número.</p>
+        </div>
+        <div class="rv-page-actions">
+            <a class="rv-btn rv-btn-outline" href="{% url 'comercial:seat_layouts' %}">Volver</a>
+            <button type="button" class="rv-btn rv-btn-primary" id="rv-plan-save">Guardar</button>
+        </div>
+    </div>
+
+    <div class="rv-plan-workspace">
+    <div class="rv-plan-main">
+    <div class="rv-guide-card rv-plan-toolbar">
+        <div class="rv-form-group rv-form-group-required" style="flex:1 1 220px">
+            <label for="rv-plan-name">Nombre</label>
+            <input id="rv-plan-name" class="rv-form-control" required value="{{ layout_name }}" placeholder="Ej. Minivan Miguel">
+        </div>
+        <div class="rv-plan-tools" role="radiogroup" aria-label="Herramienta">
+            <button type="button" class="rv-plan-tool is-on" data-tool="S">Asiento</button>
+            <button type="button" class="rv-plan-tool" data-tool="A">Pasillo</button>
+            <button type="button" class="rv-plan-tool" data-tool="D">Conductor</button>
+            <button type="button" class="rv-plan-tool" data-tool="P">Puerta</button>
+            <button type="button" class="rv-plan-tool" data-tool="E">Vacío</button>
+            <button type="button" class="rv-plan-tool" data-tool="B">Baño</button>
+        </div>
+        <div class="rv-form-group" id="rv-plan-number-wrap">
+            <label for="rv-plan-number">Número del asiento</label>
+            <input id="rv-plan-number" class="rv-form-control" inputmode="numeric" maxlength="6" placeholder="1">
+        </div>
+    </div>
+    <div class="rv-plan-actions">
+        <button type="button" class="rv-btn rv-btn-outline" id="rv-plan-add-row">+ Fila</button>
+        <button type="button" class="rv-btn rv-btn-outline" id="rv-plan-del-row">− Fila</button>
+        <button type="button" class="rv-btn rv-btn-outline" id="rv-plan-add-col">+ Columna</button>
+        <button type="button" class="rv-btn rv-btn-outline" id="rv-plan-del-col">− Columna</button>
+        <button type="button" class="rv-btn rv-btn-outline" id="rv-plan-num-ltr">Numerar →</button>
+        <button type="button" class="rv-btn rv-btn-outline" id="rv-plan-num-rtl">Numerar ←</button>
+    </div>
+
+    <div class="rv-plan-stage">
+        <div class="rv-plan-front">Frente</div>
+        <div id="rv-plan-grid"></div>
+    </div>
+    <p class="rv-pass-note" id="rv-plan-note"></p>
+    </div>
+    <aside class="rv-plan-side">
+        <div class="rv-plan-side-head">
+            <strong>Unidades</strong>
+            <span id="rv-plan-unit-count"></span>
+        </div>
+        <input id="rv-plan-unit-search" class="rv-form-control" type="search" placeholder="Buscar placa o conductor" autocomplete="off">
+        <div class="rv-plan-unit-list">
+            {% for truck in trucks %}
+            <label class="rv-plan-unit{% if layout and truck.seat_layout_id == layout.id %} is-on{% endif %}">
+                <input type="checkbox" class="rv-plan-unit-check" value="{{ truck.id }}"
+                       {% if layout and truck.seat_layout_id == layout.id %}checked{% endif %}
+                       {% if truck.seat_layout_id and not layout or truck.seat_layout_id and layout and truck.seat_layout_id != layout.id %}
+                       data-locked="1"
+                       data-lock-message="{{ truck.license_plate }} ya está en «{{ truck.seat_layout.name }}». Una unidad no puede tener dos planos."
+                       {% endif %}>
+                <strong>{{ truck.license_plate }}</strong>
+                <span>{% if truck.driver %}{{ truck.driver.full_name }}{% else %}Sin conductor{% endif %}
+                    {% if truck.seat_layout_id and not layout or truck.seat_layout_id and layout and truck.seat_layout_id != layout.id %}
+                    · ya está en {{ truck.seat_layout.name }}
+                    {% endif %}
+                </span>
+            </label>
+            {% empty %}
+            <p class="rv-plan-unit-empty">No hay unidades activas.</p>
+            {% endfor %}
+        </div>
+    </aside>
+    </div>
+</div>
+{{ grid|json_script:"rv-plan-data" }}
+{% endblock %}
+{% block extrajs %}
+<script>
+(function () {
+    const root = document.getElementById('rv-plan');
+    const data = JSON.parse(document.getElementById('rv-plan-data').textContent);
+    let grid = data;
+    let tool = 'S';
+    let selected = null;
+    let layoutId = root.dataset.id || null;
+    const gridEl = document.getElementById('rv-plan-grid');
+    const numberInput = document.getElementById('rv-plan-number');
+    const note = document.getElementById('rv-plan-note');
+
+    function blank() { return {id: null, kind: 'E', label: ''}; }
+    function nextNumber() {
+        let max = 0;
+        grid.forEach(row => row.forEach(cell => {
+            if (cell.kind === 'S' && /^\d+$/.test(cell.label)) max = Math.max(max, parseInt(cell.label, 10));
+        }));
+        return String(max + 1);
+    }
+    function countSeats() {
+        return grid.reduce((sum, row) => sum + row.filter(cell => cell.kind === 'S').length, 0);
+    }
+    function paint() {
+        gridEl.style.setProperty('--cols', String(grid[0].length));
+        gridEl.innerHTML = '';
+        grid.forEach((row, r) => {
+            const line = document.createElement('div');
+            line.className = 'rv-plan-row';
+            row.forEach((cell, c) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'rv-plan-cell k-' + cell.kind;
+                if (selected && selected.r === r && selected.c === c) button.classList.add('is-selected');
+                const names = {S: cell.label, A: 'Pasillo', D: 'Conductor', P: 'Puerta', B: 'Baño', E: ''};
+                button.textContent = names[cell.kind] || '';
+                button.addEventListener('click', function () { onCell(r, c); });
+                line.appendChild(button);
+            });
+            gridEl.appendChild(line);
+        });
+        note.textContent = countSeats() + ' asientos · ' + grid.length + ' filas · ' + grid[0].length + ' columnas';
+        const current = selected ? grid[selected.r][selected.c] : null;
+        numberInput.disabled = !current || current.kind !== 'S';
+        if (!numberInput.disabled && document.activeElement !== numberInput) numberInput.value = current.label;
+        if (numberInput.disabled) numberInput.value = '';
+    }
+    function onCell(r, c) {
+        const cell = grid[r][c];
+        if (tool === 'S' && cell.kind === 'S') {
+            selected = {r: r, c: c};
+            paint();
+            numberInput.focus();
+            numberInput.select();
+            return;
+        }
+        if (tool === 'S') {
+            cell.kind = 'S';
+            cell.label = cell.label || nextNumber();
+            selected = {r: r, c: c};
+        } else {
+            cell.kind = tool;
+            cell.label = '';
+            selected = {r: r, c: c};
+        }
+        paint();
+    }
+    function renumber(fromRight) {
+        let n = 1;
+        grid.forEach(row => {
+            const indexes = [];
+            row.forEach((cell, index) => { if (cell.kind === 'S') indexes.push(index); });
+            if (fromRight) indexes.reverse();
+            indexes.forEach(index => { row[index].label = String(n++); });
+        });
+        paint();
+    }
+    document.querySelectorAll('.rv-plan-tool').forEach(button => {
+        button.addEventListener('click', function () {
+            tool = this.dataset.tool;
+            document.querySelectorAll('.rv-plan-tool').forEach(el => el.classList.remove('is-on'));
+            this.classList.add('is-on');
+        });
+    });
+    numberInput.addEventListener('input', function () {
+        if (!selected) return;
+        const cell = grid[selected.r][selected.c];
+        if (cell.kind !== 'S') return;
+        cell.label = this.value.trim().slice(0, 6);
+        const button = gridEl.children[selected.r].children[selected.c];
+        if (button) button.textContent = cell.label;
+    });
+    document.getElementById('rv-plan-add-row').addEventListener('click', function () {
+        if (grid.length >= 16) return;
+        grid.push(grid[0].map(blank));
+        paint();
+    });
+    document.getElementById('rv-plan-del-row').addEventListener('click', function () {
+        if (grid.length <= 2) return;
+        grid.pop();
+        selected = null;
+        paint();
+    });
+    document.getElementById('rv-plan-add-col').addEventListener('click', function () {
+        if (grid[0].length >= 8) return;
+        grid.forEach(row => row.push(blank()));
+        paint();
+    });
+    document.getElementById('rv-plan-del-col').addEventListener('click', function () {
+        if (grid[0].length <= 2) return;
+        grid.forEach(row => row.pop());
+        selected = null;
+        paint();
+    });
+    function refreshUnitCount() {
+        const total = document.querySelectorAll('.rv-plan-unit-check:checked').length;
+        const label = document.getElementById('rv-plan-unit-count');
+        if (label) label.textContent = total + (total === 1 ? ' seleccionada' : ' seleccionadas');
+    }
+    document.querySelectorAll('.rv-plan-unit-check').forEach(function (box) {
+        box.addEventListener('change', function () {
+            if (this.checked && this.dataset.locked === '1') {
+                this.checked = false;
+                const message = this.dataset.lockMessage || 'Esta unidad ya tiene un plano.';
+                if (window.toastr) toastr.error(message);
+                else alert(message);
+                return;
+            }
+            this.closest('.rv-plan-unit').classList.toggle('is-on', this.checked);
+            refreshUnitCount();
+        });
+    });
+    const unitSearch = document.getElementById('rv-plan-unit-search');
+    if (unitSearch) {
+        unitSearch.addEventListener('input', function () {
+            const query = this.value.trim().toLowerCase();
+            document.querySelectorAll('.rv-plan-unit').forEach(function (row) {
+                row.hidden = query && row.textContent.toLowerCase().indexOf(query) === -1;
+            });
+        });
+    }
+    refreshUnitCount();
+    document.getElementById('rv-plan-num-ltr').addEventListener('click', function () { renumber(false); });
+    document.getElementById('rv-plan-num-rtl').addEventListener('click', function () { renumber(true); });
+    document.getElementById('rv-plan-save').addEventListener('click', function () {
+        const button = this;
+        const wasNew = !layoutId;
+        button.disabled = true;
+        fetch(root.dataset.save, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': root.dataset.csrf},
+            body: JSON.stringify({
+                id: layoutId,
+                name: document.getElementById('rv-plan-name').value,
+                grid: grid,
+                trucks: [...document.querySelectorAll('.rv-plan-unit-check:checked')].map(function (el) { return el.value; }),
+            }),
+        }).then(res => res.json().then(body => ({ok: res.ok, body: body})))
+            .then(function (result) {
+                if (!result.ok || result.body.success === false) throw new Error(result.body.message || 'No se pudo guardar.');
+                if (wasNew) {
+                    window.location.href = root.dataset.list;
+                    return;
+                }
+                layoutId = String(result.body.id);
+                grid = result.body.grid;
+                selected = null;
+                paint();
+                const editUrl = '{% url "comercial:seat_layout_edit" 0 %}'.replace('/0/', '/' + layoutId + '/');
+                history.replaceState(null, '', editUrl);
+                if (window.toastr) toastr.success(result.body.message);
+            })
+            .catch(function (error) {
+                if (window.toastr) toastr.error(error.message);
+                else alert(error.message);
+            })
+            .then(function () { button.disabled = false; });
+    });
+    paint();
+})();
+</script>
+{% endblock %}

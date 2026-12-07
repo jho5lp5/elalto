@@ -1,0 +1,103 @@
+{% extends 'home.html' %}
+{% load static %}
+{% block title %}Manifiesto de pasajeros — El Alto{% endblock %}
+{% block body %}
+<link rel="stylesheet" href="{% static 'css/elalto-passenger.css' %}?v=camana13">
+<div class="rv-page ea-manifest-page">
+    <div class="ea-manifest-toolbar">
+        <a class="rv-btn rv-btn-outline" href="{% url 'comercial:passenger_board' programming.id %}">
+            <i class="fas fa-arrow-left"></i> Volver al viaje
+        </a>
+        <a class="rv-btn rv-btn-primary" target="_blank" href="{% url 'comercial:passenger_manifest_pdf' programming.id %}">
+            <i class="fas fa-file-pdf"></i> Descargar PDF
+        </a>
+    </div>
+
+    <article class="ea-manifest">
+        <header class="ea-manifest-head">
+            <div>
+                <p class="ea-manifest-brand">{% if company %}{{ company.business_name }}{% else %}El Alto{% endif %}</p>
+                <p class="ea-manifest-meta">
+                    {% if company and company.ruc %}RUC {{ company.ruc }}{% endif %}
+                    {% if company and company.address %}<span>{{ company.address }}</span>{% endif %}
+                </p>
+            </div>
+            <div class="ea-manifest-title">
+                <h1>Manifiesto de pasajeros</h1>
+                <p>{{ tickets|length }} pasajero{{ tickets|length|pluralize }}</p>
+            </div>
+        </header>
+
+        <section class="ea-manifest-facts">
+            <div>
+                <span>Fecha</span>
+                <strong>{{ programming.departure_date|date:"d/m/Y" }}</strong>
+            </div>
+            <div>
+                <span>Hora</span>
+                <strong>{% if programming.truck_exit %}{{ programming.truck_exit|date:"H:i" }}{% else %}—{% endif %}</strong>
+            </div>
+            <div>
+                <span>Placa</span>
+                <strong>{% if programming.truck %}{{ programming.truck.license_plate }}{% else %}Sin unidad{% endif %}</strong>
+            </div>
+            <div>
+                <span>Pasajeros</span>
+                <strong>{{ tickets|length }}</strong>
+            </div>
+            <div class="ea-manifest-wide">
+                <span>Conductor</span>
+                <strong>{{ programming.support_pilot|default:"—" }}{% if programming.support_copilot %} / {{ programming.support_copilot }}{% endif %}</strong>
+            </div>
+            <div>
+                <span>Sede</span>
+                <strong>{% if programming.subsidiary %}{{ programming.subsidiary.name }}{% else %}—{% endif %}</strong>
+            </div>
+            <div class="ea-manifest-route">
+                <span>Ruta</span>
+                <strong>{% if routes %}{{ routes|join:" · " }}{% else %}Sin pasajes emitidos{% endif %}</strong>
+            </div>
+        </section>
+
+        <div class="ea-manifest-table-wrap">
+            <table class="ea-manifest-table">
+                <thead>
+                <tr>
+                    <th>Nro</th>
+                    <th>Asiento</th>
+                    <th>Pasajero</th>
+                    <th>Documento</th>
+                    <th>Origen</th>
+                    <th>Destino</th>
+                    <th>Boleto</th>
+                    <th class="is-money">Importe</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for ticket in tickets %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td class="is-seat">{{ ticket.seat.cell.label }}</td>
+                    <td>{{ ticket.passenger_name }}</td>
+                    <td>{{ ticket.document_type }} {{ ticket.document_number }}</td>
+                    <td>{{ ticket.origin.name }}</td>
+                    <td>{{ ticket.destination_name|default:"—" }}</td>
+                    <td>{{ ticket.code }}</td>
+                    <td class="is-money">S/ {{ ticket.price }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="8">No hay pasajes emitidos en este viaje.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <aside class="ea-manifest-summary">
+            <div><span>Pasajes cobrados</span><strong>S/ {{ sold }}</strong></div>
+            <div><span>Monto de manifiesto</span><strong>S/ {{ manifest_amount }}</strong></div>
+            <div><span>Cuota diaria</span><strong>S/ {{ daily_quota }}</strong></div>
+            <div class="is-total"><span>Cobro del viaje</span><strong>S/ {{ trip_charge }}</strong></div>
+        </aside>
+    </article>
+</div>
+{% endblock %}

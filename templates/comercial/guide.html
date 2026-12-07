@@ -1,0 +1,181 @@
+{% extends 'home.html' %}
+
+{% load static %}
+
+{% block title %}Emisión de Encomiendas{% endblock %}
+
+
+{% block body %}
+
+<div class="rv-page rv-guide-page">
+
+    <form id="new-guide-form" class="rv-guide-form" autocomplete="off"
+
+          data-url-create="{% url 'comercial:create_order' %}"
+
+          data-url-document="{% url 'comercial:get_guide_document' %}"
+
+          data-url-cash-date="{% url 'accounting:get_cash_date' %}"
+
+          data-url-address="{% url 'comercial:get_address_subsidiary_by_id' %}"
+
+          data-url-business="{% url 'comercial:get_name_business' %}"
+
+          data-url-phone="{% url 'comercial:get_phone_number_by_name_addressee' %}"
+
+          data-url-delivery-destinations="{% url 'sales:search_delivery_destinations' %}"
+
+          data-csrf="{{ csrf_token }}">
+
+
+
+        <input type="hidden" id="id_service_type" name="service_type" value="E">
+
+        <input type="hidden" id="id_user" name="user" value="{{ user.id }}">
+
+        <input type="hidden" id="id_transfer_date" name="transfer_date" value="{{ date }}">
+
+        <input type="hidden" id="id_cash" value="{{ open_cash_id|default:'' }}">
+
+
+
+        <div class="rv-guide-hero">
+
+            <div class="rv-guide-hero-text rv-guide-hero-text--center">
+                <h1>Emisión de Encomiendas</h1>
+                <p>Órdenes de servicio</p>
+            </div>
+
+            <div class="rv-guide-hero-actions">
+                <div class="rv-guide-cash-status" id="guide-cash-status">
+                    <span class="rv-guide-cash-dot"></span>
+                    <span id="guide-cash-label">Verificando...</span>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="rv-guide-main">
+            {% include 'comercial/guide_service_encomiendas.html' %}
+        </div>
+
+    </form>
+
+    <div class="rv-guide-loading" id="guide-loading" style="display:none">
+
+        <div class="rv-guide-loading-inner"><i class="fas fa-spinner fa-spin"></i> Guardando...</div>
+
+    </div>
+
+</div>
+
+{# Modal de impresión tras guardar encomienda #}
+<div class="modal fade rv-modal rv-guide-print-modal" id="guide-print-modal"
+     tabindex="-1" role="dialog" aria-labelledby="guide-print-title" aria-hidden="true"
+     data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <button type="button" class="rv-guide-print-close" data-dismiss="modal" aria-label="Cerrar">
+                <span aria-hidden="true">&times;</span>
+            </button>
+
+            <div class="rv-guide-print-hero">
+                <div class="rv-guide-print-hero-badge" aria-hidden="true">
+                    <i class="fas fa-check"></i>
+                </div>
+                <h5 class="rv-guide-print-hero-title" id="guide-print-title">Encomienda registrada</h5>
+                <p class="rv-guide-print-hero-sub" id="guide-print-subtitle">Seleccione los documentos a descargar</p>
+            </div>
+
+            <div class="modal-body">
+                <div class="rv-guide-print-summary">
+                    <div class="rv-guide-print-summary-os">
+                        <span>Orden de servicio</span>
+                        <strong id="guide-print-os-number">—</strong>
+                    </div>
+                    <div class="rv-guide-print-summary-grid">
+                        <div class="rv-guide-print-chip">
+                            <span>Forma de pago</span>
+                            <strong id="guide-print-payment">—</strong>
+                        </div>
+                        <div class="rv-guide-print-chip">
+                            <span>Total</span>
+                            <strong id="guide-print-total">S/ 0.00</strong>
+                        </div>
+                    </div>
+                    <div class="rv-guide-print-route" id="guide-print-route" hidden>
+                        <i class="fas fa-route" aria-hidden="true"></i>
+                        <span id="guide-print-route-text">—</span>
+                    </div>
+                </div>
+
+                <div class="rv-guide-print-section">
+                    <span class="rv-guide-print-section-label">Documentos</span>
+                    <div class="rv-guide-print-actions is-single" id="guide-print-actions">
+                        <button type="button" class="rv-guide-print-tile" id="guide-print-btn-os">
+                            <span class="rv-guide-print-tile-icon">
+                                <i class="fas fa-file-alt"></i>
+                            </span>
+                            <strong class="rv-guide-print-tile-title">Orden de servicio</strong>
+                            <small class="rv-guide-print-tile-meta" id="guide-print-os-label">—</small>
+                            <span class="rv-guide-print-tile-cta">
+                                <i class="fas fa-download"></i> Descargar
+                            </span>
+                        </button>
+
+                        <button type="button" class="rv-guide-print-tile rv-guide-print-tile--voucher" id="guide-print-btn-voucher" hidden>
+                            <span class="rv-guide-print-tile-icon">
+                                <i class="fas fa-file-invoice"></i>
+                            </span>
+                            <strong class="rv-guide-print-tile-title" id="guide-print-voucher-title">Comprobante</strong>
+                            <small class="rv-guide-print-tile-meta" id="guide-print-voucher-label">—</small>
+                            <span class="rv-guide-print-tile-cta">
+                                <i class="fas fa-download"></i> Descargar
+                            </span>
+                        </button>
+
+                        <a class="rv-guide-print-tile rv-guide-print-tile--label" id="guide-print-btn-label"
+                           href="#" target="_blank" rel="noopener">
+                            <span class="rv-guide-print-tile-icon">
+                                <i class="fas fa-tags"></i>
+                            </span>
+                            <strong class="rv-guide-print-tile-title">Etiqueta</strong>
+                            <small class="rv-guide-print-tile-meta">80 × 60 mm</small>
+                            <span class="rv-guide-print-tile-cta">
+                                <i class="fas fa-print"></i> Imprimir
+                            </span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="rv-btn rv-btn-outline rv-guide-print-done" data-dismiss="modal">
+                    Listo
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+
+
+{% block extrajs %}
+
+<script src="{% static 'js/guide_services.js' %}?v=tipo-pago-1"></script>
+
+<script type="text/javascript">
+
+    GuideServices.init({
+
+        serviceDocs: {{ service_docs_json|safe }},
+        defaultService: '{{ service_type|default:"E" }}'
+
+    });
+
+</script>
+
+{% endblock %}
+

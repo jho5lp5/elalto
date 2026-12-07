@@ -1,0 +1,18 @@
+# Django #
+*.log
+*.pot
+*.pyc
+__pycache__/
+ubigeo.json
+# Backup files #
+*.bak
+rapidovip/settings.py
+/staticfiles
+.idea/
+mediafiles/
+
+# Entornos virtuales: quedan en la máquina y no se suben
+venv/
+elaltoenv/
+.venv/
+env/

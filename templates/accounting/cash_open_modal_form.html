@@ -1,0 +1,50 @@
+<div class="modal-dialog modal-dialog-scrollable" role="document">
+    <div class="modal-content rv-modal rv-finance-modal">
+        <div class="modal-header">
+            <div class="rv-prog-modal-header-content">
+                <div class="rv-prog-modal-icon" aria-hidden="true">
+                    <i class="fas fa-door-open"></i>
+                </div>
+                <div>
+                    <h5 class="modal-title">Aperturar caja</h5>
+                    <p class="rv-modal-subtitle mb-0">Digite el saldo de apertura e inicie el día operativo</p>
+                </div>
+            </div>
+            <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+
+        <form id="cash-form" method="POST">
+            {% csrf_token %}
+            <div class="modal-body">
+                <div class="rv-form-grid">
+                    <div class="rv-form-group rv-form-group-required">
+                        <label for="id-select-cash">Caja</label>
+                        <select class="rv-form-control" id="id-select-cash" name="select-cash" required>
+                            <option value="" disabled selected>Seleccione caja</option>
+                            {% for c in only_cash_set %}
+                                <option value="{{ c.pk }}">{{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="rv-form-group">
+                        <label for="cash-date">Fecha de apertura</label>
+                        <input type="date" class="rv-form-control" id="cash-date" name="cash-date" value="{{ formatdate }}" required>
+                    </div>
+                    <div class="rv-form-group rv-form-group-full rv-form-group-required">
+                        <label for="cash-amount">Saldo de apertura</label>
+                        <input type="number" class="rv-form-control" id="cash-amount" name="cash-amount"
+                               step="0.01" min="0" required placeholder="0.00">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="rv-btn rv-btn-outline" data-dismiss="modal">Cancelar</button>
+                <button type="submit" class="rv-btn rv-btn-success" id="btn-save">
+                    <i class="fas fa-door-open"></i> Aperturar
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

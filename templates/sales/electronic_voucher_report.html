@@ -1,0 +1,229 @@
+{% extends 'home.html' %}
+{% block title %}Comprobantes electrónicos — El Alto{% endblock %}
+
+{% block body %}
+<div class="rv-page rv-report-page rv-evoucher-page">
+    <div class="rv-report-hero rv-evoucher-hero">
+        <div class="rv-report-hero-text">
+            <h1><i class="fas fa-file-invoice-dollar"></i> Comprobantes electrónicos</h1>
+            <p>Boletas, facturas y notas de crédito emitidas por sede — consulta, anulación y notas de crédito</p>
+        </div>
+        <div class="rv-report-hero-meta">
+            <span class="rv-report-sede"><i class="fas fa-building"></i> {{ subsidiary.name }}</span>
+        </div>
+    </div>
+
+    <div class="rv-form-section rv-report-filters">
+        <form class="rv-filter-bar" id="evoucher-search-form" method="POST">
+            {% csrf_token %}
+            <div class="rv-form-grid rv-form-grid-4">
+                <div class="rv-form-group">
+                    <label for="filter-subsidiary">Sede</label>
+                    {% if is_admin %}
+                        <select class="rv-form-control" id="filter-subsidiary" name="subsidiary" required>
+                            {% for s in subsidiaries %}
+                                <option value="{{ s.id }}" {% if subsidiary and s.id == subsidiary.id %}selected{% endif %}>{{ s.name }}</option>
+                            {% endfor %}
+                        </select>
+                    {% else %}
+                        <input type="hidden" name="subsidiary" value="{{ subsidiary.id }}">
+                        <input type="text" class="rv-form-control" id="filter-subsidiary" value="{{ subsidiary.name }}" readonly>
+                    {% endif %}
+                </div>
+                <div class="rv-form-group">
+                    <label for="id-start-date">Desde</label>
+                    <input type="date" class="rv-form-control" id="id-start-date" name="start-date" value="{{ date_now }}" required>
+                </div>
+                <div class="rv-form-group">
+                    <label for="id-end-date">Hasta</label>
+                    <input type="date" class="rv-form-control" id="id-end-date" name="end-date" value="{{ date_now }}" required>
+                </div>
+                <div class="rv-form-group">
+                    <label for="filter-doc-type">Tipo de comprobante</label>
+                    <select class="rv-form-control" id="filter-doc-type" name="doc_type">
+                        {% for code, label in doc_types %}
+                            <option value="{{ code }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="rv-form-group rv-form-group-action">
+                    <label>&nbsp;</label>
+                    <button type="submit" class="rv-btn rv-btn-search" id="btn-evoucher-search">
+                        <i class="fas fa-search"></i> Generar reporte
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="rv-form-section rv-report-results-wrap">
+        <div id="evoucher-results" class="rv-report-results">
+            <div class="rv-report-empty">
+                <i class="fas fa-receipt"></i>
+                <p>Seleccione un rango de fechas y pulse <strong>Generar reporte</strong> para ver los comprobantes.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="credit-note-modal" tabindex="-1" role="dialog" aria-hidden="true"></div>
+{% endblock %}
+
+{% block extrajs %}
+<script type="text/javascript">
+(function () {
+    var creditNoteUrlTpl = '{% url "sales:credit_note_modal" 123456789 %}';
+    var sendCreditNoteUrl = '{% url "sales:send_credit_note" %}';
+
+    function creditNoteModal() {
+        return $('#credit-note-modal');
+    }
+
+    function stripCreditNoteModal() {
+        var $modal = creditNoteModal();
+        var instance = $modal.data('bs.modal');
+        if (instance) {
+            instance._isTransitioning = false;
+        }
+        if (instance) {
+            $modal.modal('dispose');
+        }
+        $modal.removeClass('show').hide().attr('aria-hidden', 'true').removeData('bs.modal');
+        $('.modal-backdrop').remove();
+        $('body').removeClass('modal-open').css('padding-right', '');
+    }
+
+    function closeCreditNoteModal() {
+        var $modal = creditNoteModal();
+        var instance = $modal.data('bs.modal');
+        if (instance) {
+            instance._isTransitioning = false;
+            $modal.modal('hide');
+            return;
+        }
+        stripCreditNoteModal();
+    }
+
+    $('#evoucher-search-form').on('submit', function (e) {
+        e.preventDefault();
+        var $btn = $('#btn-evoucher-search');
+        $btn.prop('disabled', true);
+        $('#evoucher-results').html(
+            '<div class="rv-report-loading"><i class="fas fa-spinner fa-spin"></i> Generando reporte...</div>'
+        );
+        $.ajax({
+            url: '{% url "sales:electronic_voucher_report" %}',
+            type: 'POST',
+            data: $(this).serialize(),
+            success: function (r) {
+                $('#evoucher-results').html(r.grid);
+                if (r.error) toastr.info(r.error);
+            },
+            error: function (xhr) {
+                var msg = xhr.responseJSON && xhr.responseJSON.error
+                    ? xhr.responseJSON.error
+                    : 'No se pudo generar el reporte.';
+                toastr.warning(msg);
+                $('#evoucher-results').html(
+                    '<div class="rv-report-empty"><i class="fas fa-inbox"></i><p>' + msg + '</p></div>'
+                );
+            },
+            complete: function () { $btn.prop('disabled', false); }
+        });
+    });
+
+    $(document).on('click', '.btn-evoucher-annul', function () {
+        var $btn = $(this);
+        if ($btn.prop('disabled')) return;
+        var reason = (prompt('Motivo de anulación del comprobante:') || '').trim();
+        if (!reason) {
+            toastr.warning('Debe indicar el motivo de anulación.');
+            return;
+        }
+        if (!confirm('¿Confirma anular este comprobante en SUNAT? Esta acción no se puede deshacer.')) return;
+
+        $btn.prop('disabled', true).find('i').removeClass('fa-ban').addClass('fa-spinner fa-spin');
+        var payload = $('#evoucher-search-form').serialize() +
+            '&' + $.param({ pk: $btn.data('id'), reason: reason });
+
+        $.post('{% url "sales:annul_electronic_voucher" %}', payload)
+            .done(function (r) {
+                toastr.success(r.message || 'Comprobante anulado.');
+                $('#evoucher-results').html(r.grid);
+            })
+            .fail(function (xhr) {
+                toastr.error(xhr.responseJSON && xhr.responseJSON.error ? xhr.responseJSON.error : 'Error al anular.');
+                $btn.prop('disabled', false).find('i').removeClass('fa-spinner fa-spin').addClass('fa-ban');
+            });
+    });
+
+    $(document).on('click', '.btn-evoucher-credit-note', function () {
+        var $btn = $(this);
+        if ($btn.prop('disabled')) return;
+        var orderId = $btn.data('id');
+        var url = creditNoteUrlTpl.replace('123456789', String(orderId));
+        var $icon = $btn.find('i');
+
+        $btn.prop('disabled', true);
+        $icon.removeClass('fa-undo-alt').addClass('fa-spinner fa-spin');
+
+        $.get(url, $('#evoucher-search-form').serialize())
+            .done(function (html) {
+                var $modal = creditNoteModal();
+                stripCreditNoteModal();
+                $modal.html(html).appendTo(document.body).modal('show');
+            })
+            .fail(function (xhr) {
+                stripCreditNoteModal();
+                toastr.error(xhr.responseJSON && xhr.responseJSON.error ? xhr.responseJSON.error : 'No se pudo cargar el modal.');
+            })
+            .always(function () {
+                $btn.prop('disabled', false);
+                $icon.removeClass('fa-spinner fa-spin').addClass('fa-undo-alt');
+            });
+    });
+
+    $(document).on('click', '#credit-note-modal [data-dismiss="modal"]', function (e) {
+        e.preventDefault();
+        closeCreditNoteModal();
+    });
+
+    $(document).on('hidden.bs.modal', '#credit-note-modal', function () {
+        var $modal = $(this);
+        $modal.empty();
+        if (!$('.modal.show').length) {
+            $('.modal-backdrop').remove();
+            $('body').removeClass('modal-open').css('padding-right', '');
+        }
+    });
+
+    $(document).on('submit', '#credit-note-form', function (e) {
+        e.preventDefault();
+        var $btn = $('#btn-send-credit-note');
+        if ($btn.prop('disabled')) return;
+
+        var motiveLabel = $('#credit-note-motive option:selected').text();
+        if (!confirm('¿Confirma emitir la nota de crédito?\nMotivo: ' + motiveLabel)) return;
+
+        $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Emitiendo...');
+
+        var payload = $('#evoucher-search-form').serialize() +
+            '&' + $('#credit-note-form').serialize();
+
+        $.post(sendCreditNoteUrl, payload)
+            .done(function (r) {
+                toastr.success(r.message || 'Nota de crédito emitida.');
+                closeCreditNoteModal();
+                if (r.grid) $('#evoucher-results').html(r.grid);
+                if (r.pdf_url) window.open(r.pdf_url, '_blank');
+            })
+            .fail(function (xhr) {
+                toastr.error(xhr.responseJSON && xhr.responseJSON.error ? xhr.responseJSON.error : 'Error al emitir.');
+            })
+            .always(function () {
+                $btn.prop('disabled', false).html('<i class="fas fa-paper-plane"></i> Emitir nota de crédito');
+            });
+    });
+})();
+</script>
+{% endblock %}

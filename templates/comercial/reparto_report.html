@@ -1,0 +1,1101 @@
+{% extends 'home.html' %}
+{% block title %}Reparto de encomiendas — El Alto{% endblock %}
+
+{% block body %}
+<div class="rv-page rv-report-page rv-reception-page rv-reparto-page">
+    <div class="rv-report-hero rv-reception-hero rv-reparto-hero">
+        <div class="rv-report-hero-text">
+            <h1><i class="fas fa-truck"></i> Reparto de encomiendas</h1>
+            <p>Consulte las encomiendas tipo REPARTO emitidas en esta sede o recibidas de otras, y gestione cobros y entregas.</p>
+        </div>
+        <div class="rv-report-hero-meta">
+            <span class="rv-report-sede"><i class="fas fa-map-marker-alt"></i> Sede: {{ subsidiary.name }}</span>
+        </div>
+    </div>
+
+    <div class="rv-form-section rv-report-filters">
+        <form class="rv-filter-bar" id="reparto-search-form" method="POST">
+            {% csrf_token %}
+            <div class="rv-reception-filter-grid">
+                <div class="rv-form-group">
+                    <label for="reparto-start-date">Desde</label>
+                    <input type="date" class="rv-form-control" id="reparto-start-date"
+                           name="start-date" value="{{ month_start }}">
+                </div>
+                <div class="rv-form-group">
+                    <label for="reparto-end-date">Hasta</label>
+                    <input type="date" class="rv-form-control" id="reparto-end-date"
+                           name="end-date" value="{{ date_now }}">
+                </div>
+                <div class="rv-form-group">
+                    <label for="reparto-delivery-status">Estado de entrega</label>
+                    <select class="rv-form-control" id="reparto-delivery-status" name="delivery-status">
+                        <option value="pending" selected>Pendientes de entrega</option>
+                        <option value="delivered">Entregadas</option>
+                        <option value="all">Todas</option>
+                    </select>
+                </div>
+                <div class="rv-form-group rv-reception-dni-group">
+                    <label for="reparto-dni">DNI del destinatario</label>
+                    <div class="rv-input-icon-wrap">
+                        <i class="fas fa-id-card"></i>
+                        <input type="text" class="rv-form-control" id="reparto-dni" name="dni"
+                               maxlength="8" inputmode="numeric" autocomplete="off"
+                               placeholder="8 dígitos exactos"
+                               title="Al ingresar un DNI se buscará sin limitar por fechas">
+                    </div>
+                    <small>Sin límite de fechas al buscar por DNI</small>
+                </div>
+                <div class="rv-form-group rv-form-group-action">
+                    <label>&nbsp;</label>
+                    <button type="submit" class="rv-btn rv-btn-search" id="btn-reparto-search">
+                        <i class="fas fa-search"></i> Buscar repartos
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="rv-form-section rv-report-results-wrap">
+        <div id="reparto-results" class="rv-report-results">
+            <div class="rv-report-empty">
+                <i class="fas fa-inbox"></i>
+                <p>Use el rango de fechas o el DNI del destinatario para consultar las encomiendas de reparto.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade rv-modal rv-collection-modal" id="destination-payment-modal"
+     tabindex="-1" role="dialog" aria-labelledby="destination-payment-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="destination-payment-title">
+                        <i class="fas fa-cash-register"></i> Cobrar encomienda en destino
+                    </h5>
+                    <div class="rv-modal-subtitle" id="collection-order-label">Preparando información…</div>
+                </div>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <form id="destination-payment-form">
+                {% csrf_token %}
+                <input type="hidden" name="order_id" id="collection-order-id">
+                <div class="modal-body">
+                    <div class="rv-collection-loading" id="collection-loading">
+                        <i class="fas fa-spinner fa-spin"></i> Validando encomienda, series y caja…
+                    </div>
+                    <div id="collection-content" class="d-none">
+                        <div class="rv-collection-summary">
+                            <div class="rv-collection-summary-order">
+                                <span>Orden de servicio</span>
+                                <strong id="collection-order-number">—</strong>
+                            </div>
+                            <div class="rv-collection-summary-amount">
+                                <span>Importe a cobrar</span>
+                                <div class="rv-collection-amount-value">
+                                    <small>S/</small>
+                                    <strong id="collection-amount">0.00</strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="rv-collection-section">
+                            <h6><i class="fas fa-user-edit"></i> Datos del cliente</h6>
+                            <p class="rv-collection-client-hint">
+                                Se cargan por defecto los datos del destinatario. Puede editarlos para emitir
+                                boleta o factura a otro cliente.
+                            </p>
+                            <div class="rv-collection-client-fields">
+                                <div class="rv-collection-client-row">
+                                    <div class="rv-form-group rv-collection-field-type">
+                                        <label for="collection-client-doc-type">Tipo</label>
+                                        <select class="rv-form-control" id="collection-client-doc-type"
+                                                name="client_document_type" required>
+                                            <option value="01">DNI</option>
+                                            <option value="06">RUC</option>
+                                            <option value="04">C. EXT.</option>
+                                            <option value="07">PASAP.</option>
+                                        </select>
+                                    </div>
+                                    <div class="rv-form-group rv-collection-field-doc">
+                                        <label for="collection-client-doc">Número</label>
+                                        <div class="rv-doc-search-group" id="collection-client-doc-group">
+                                            <div class="rv-doc-search-field">
+                                                <input type="text" class="rv-form-control text-uppercase"
+                                                       id="collection-client-doc" name="client_document_number"
+                                                       maxlength="8" inputmode="numeric" required
+                                                       autocomplete="off" placeholder="N.º documento">
+                                                <div class="rv-doc-search-overlay" role="status" aria-live="polite" aria-busy="false">
+                                                    <span class="rv-doc-search-overlay-inner">
+                                                        <i class="fas fa-id-card rv-doc-search-overlay-icon" aria-hidden="true"></i>
+                                                        <span class="rv-doc-search-ring" aria-hidden="true"></span>
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <button type="button" class="rv-doc-search-btn"
+                                                    id="collection-btn-search-client" title="Buscar documento">
+                                                <i class="fas fa-search rv-doc-search-btn-icon"></i>
+                                                <span class="rv-doc-search-btn-spinner" aria-hidden="true"></span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="rv-form-group rv-collection-field-name">
+                                        <label for="collection-client-name">Nombre o razón social</label>
+                                        <input type="text" class="rv-form-control text-uppercase" id="collection-client-name"
+                                               name="client_names" required autocomplete="off"
+                                               placeholder="Nombre completo o razón social">
+                                    </div>
+                                </div>
+                                <div class="rv-form-group rv-collection-client-address">
+                                    <label for="collection-client-address">
+                                        Dirección
+                                        <small id="collection-address-required" class="d-none">(requerida para factura)</small>
+                                    </label>
+                                    <input type="text" class="rv-form-control text-uppercase" id="collection-client-address"
+                                           name="client_address" autocomplete="off"
+                                           placeholder="Dirección fiscal o de facturación">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="rv-collection-section rv-collection-constancy-section">
+                            <div class="rv-collection-section-head">
+                                <h6><i class="fas fa-file-signature"></i> Constancia de entrega</h6>
+                                <small>Opcional · para firma en recepción</small>
+                            </div>
+                            <p class="rv-collection-client-hint">
+                                Descargue la constancia si el destinatario debe firmar la recepción
+                                antes o después de registrar el cobro.
+                            </p>
+                            <a class="rv-delivery-doc-btn rv-collection-constancy-btn"
+                               id="btn-collection-download-constancy" href="#" download>
+                                <span class="rv-delivery-doc-icon is-constancy">
+                                    <i class="fas fa-file-download"></i>
+                                </span>
+                                <span class="rv-delivery-doc-copy">
+                                    <strong>Descargar constancia de entrega</strong>
+                                    <small>Documento para firma del destinatario</small>
+                                </span>
+                                <i class="fas fa-download rv-delivery-doc-arrow"></i>
+                            </a>
+                        </div>
+
+                        <div class="rv-collection-section">
+                            <h6><i class="fas fa-file-invoice-dollar"></i> Comprobante electrónico</h6>
+                            <div class="rv-collection-document-options">
+                                <label class="rv-document-option" id="collection-option-B">
+                                    <input type="radio" name="document_type" value="B">
+                                    <span class="rv-document-option-icon"><i class="fas fa-receipt"></i></span>
+                                    <span>
+                                        <strong>Boleta de venta</strong>
+                                        <small>Serie <b id="collection-serial-B">Sin configurar</b></small>
+                                    </span>
+                                </label>
+                                <label class="rv-document-option" id="collection-option-F">
+                                    <input type="radio" name="document_type" value="F">
+                                    <span class="rv-document-option-icon"><i class="fas fa-file-invoice"></i></span>
+                                    <span>
+                                        <strong>Factura</strong>
+                                        <small>Serie <b id="collection-serial-F">Sin configurar</b></small>
+                                    </span>
+                                </label>
+                            </div>
+                            <small class="rv-collection-help" id="collection-document-help"></small>
+                        </div>
+
+                        <div class="rv-collection-section">
+                            <h6><i class="fas fa-wallet"></i> Tipo de pago</h6>
+                            <div class="rv-collection-payment-options">
+                                <label class="rv-document-option">
+                                    <input type="radio" name="payment_method" value="E" checked>
+                                    <span class="rv-document-option-icon"><i class="fas fa-money-bill-wave"></i></span>
+                                    <span><strong>Efectivo</strong></span>
+                                </label>
+                                <label class="rv-document-option">
+                                    <input type="radio" name="payment_method" value="T">
+                                    <span class="rv-document-option-icon"><i class="fas fa-credit-card"></i></span>
+                                    <span><strong>Tarjeta</strong></span>
+                                </label>
+                                <label class="rv-document-option">
+                                    <input type="radio" name="payment_method" value="Y">
+                                    <span class="rv-document-option-icon"><i class="fas fa-mobile-alt"></i></span>
+                                    <span><strong>Yape</strong></span>
+                                </label>
+                                <label class="rv-document-option">
+                                    <input type="radio" name="payment_method" value="R">
+                                    <span class="rv-document-option-icon"><i class="fas fa-exchange-alt"></i></span>
+                                    <span><strong>Transferencia</strong></span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="rv-collection-section">
+                            <h6><i class="fas fa-clipboard-check"></i> Estado de la encomienda</h6>
+                            <p class="rv-collection-client-hint">
+                                Elija el estado final. Al confirmar el cobro se aplicará el seleccionado
+                                (incluye internado o anulado).
+                            </p>
+                            <input type="hidden" name="type_commodity" id="collection-type-commodity" value="S">
+                            <div class="rv-commodity-status-options" id="collection-type-commodity-options"></div>
+                        </div>
+
+                        <div class="rv-collection-cash-status" id="collection-cash-status"></div>
+                        <label class="rv-collection-confirmation">
+                            <input type="checkbox" id="collection-confirm">
+                            <span>
+                                Confirmo que he verificado los datos del cliente, el tipo de comprobante,
+                                el importe y la caja indicada. Autorizo registrar este cobro como ingreso de caja
+                                y emitir el comprobante electrónico mediante 4Fact.
+                            </span>
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="rv-btn rv-btn-outline" data-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="rv-btn rv-btn-search" id="btn-confirm-collection" disabled>
+                        <i class="fas fa-shield-alt"></i> Confirmar cobro y emitir
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade rv-modal rv-collection-modal rv-delivery-modal" id="cash-delivery-modal"
+     tabindex="-1" role="dialog" aria-labelledby="cash-delivery-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header rv-delivery-modal-header">
+                <div class="rv-delivery-header-copy">
+                    <span class="rv-delivery-header-eyebrow">Reparto · Al contado</span>
+                    <h5 class="modal-title" id="cash-delivery-title">Entrega de encomienda</h5>
+                    <div class="rv-modal-subtitle" id="delivery-order-label">Preparando información…</div>
+                </div>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body rv-delivery-modal-body">
+                <div class="rv-collection-loading" id="delivery-loading">
+                    <i class="fas fa-spinner fa-spin"></i> Cargando datos de la encomienda…
+                </div>
+                <div id="delivery-content" class="d-none">
+                    <div class="rv-delivery-hero">
+                        <div class="rv-delivery-hero-main">
+                            <span class="rv-delivery-hero-label">Orden de servicio</span>
+                            <strong id="delivery-order-number">—</strong>
+                            <div class="rv-delivery-route" id="delivery-route">
+                                <span id="delivery-origin-office">—</span>
+                                <i class="fas fa-long-arrow-alt-right"></i>
+                                <span id="delivery-destination-office">—</span>
+                            </div>
+                        </div>
+                        <div class="rv-delivery-hero-aside">
+                            <div class="rv-delivery-amount-card">
+                                <span>Importe</span>
+                                <div class="rv-collection-amount-value">
+                                    <small>S/</small>
+                                    <strong id="delivery-amount">0.00</strong>
+                                </div>
+                            </div>
+                            <span class="rv-delivery-pay-badge" id="delivery-way-to-pay">Al contado</span>
+                        </div>
+                    </div>
+
+                    <div class="rv-delivery-meta-grid">
+                        <div class="rv-delivery-meta-item">
+                            <span>Fecha traslado</span>
+                            <strong id="delivery-transfer-date">—</strong>
+                        </div>
+                        <div class="rv-delivery-meta-item">
+                            <span>Registrado</span>
+                            <strong id="delivery-create-date">—</strong>
+                        </div>
+                        <div class="rv-delivery-meta-item">
+                            <span>Estado transporte</span>
+                            <strong id="delivery-status-transport">—</strong>
+                        </div>
+                        <div class="rv-delivery-meta-item">
+                            <span>Tipo de guía</span>
+                            <strong id="delivery-type-guide">—</strong>
+                        </div>
+                    </div>
+
+                    <div class="rv-delivery-parties">
+                        <article class="rv-delivery-party-card">
+                            <div class="rv-delivery-party-head">
+                                <span class="rv-delivery-party-icon"><i class="fas fa-user"></i></span>
+                                <div>
+                                    <small>Remitente</small>
+                                    <strong id="delivery-sender-name">—</strong>
+                                </div>
+                            </div>
+                            <div class="rv-delivery-party-rows">
+                                <div><i class="fas fa-id-card"></i><span id="delivery-sender-doc">—</span></div>
+                                <div id="delivery-sender-phone-row" class="d-none">
+                                    <i class="fas fa-phone"></i><span id="delivery-sender-phone">—</span>
+                                </div>
+                            </div>
+                        </article>
+                        <article class="rv-delivery-party-card is-recipient">
+                            <div class="rv-delivery-party-head">
+                                <span class="rv-delivery-party-icon"><i class="fas fa-user-check"></i></span>
+                                <div>
+                                    <small>Destinatario</small>
+                                    <strong id="delivery-recipient-name">—</strong>
+                                </div>
+                            </div>
+                            <div class="rv-delivery-party-rows">
+                                <div><i class="fas fa-id-card"></i><span id="delivery-recipient-doc">—</span></div>
+                                <div id="delivery-recipient-phone-row" class="d-none">
+                                    <i class="fas fa-phone"></i><span id="delivery-recipient-phone">—</span>
+                                </div>
+                            </div>
+                        </article>
+                    </div>
+
+                    <section class="rv-delivery-panel">
+                        <div class="rv-delivery-panel-head">
+                            <h6><i class="fas fa-boxes"></i> Detalle de bultos</h6>
+                        </div>
+                        <div id="delivery-details" class="rv-delivery-details"></div>
+                        <p id="delivery-observation" class="rv-delivery-observation d-none"></p>
+                    </section>
+
+                    <section class="rv-delivery-panel">
+                        <div class="rv-delivery-panel-head">
+                            <h6><i class="fas fa-file-alt"></i> Documentos</h6>
+                            <small>Disponibles para consulta o reimpresión</small>
+                        </div>
+                        <div class="rv-delivery-doc-actions">
+                            <a class="rv-delivery-doc-btn" id="btn-delivery-order-service"
+                               href="#" target="_blank" rel="noopener">
+                                <span class="rv-delivery-doc-icon is-order"><i class="fas fa-file-alt"></i></span>
+                                <span class="rv-delivery-doc-copy">
+                                    <strong>Orden de servicio</strong>
+                                    <small>Ticket / guía operativa</small>
+                                </span>
+                                <i class="fas fa-external-link-alt rv-delivery-doc-arrow"></i>
+                            </a>
+                            <a class="rv-delivery-doc-btn is-disabled" id="btn-delivery-bill-pdf"
+                               href="#" target="_blank" rel="noopener" aria-disabled="true">
+                                <span class="rv-delivery-doc-icon is-bill"><i class="fas fa-file-invoice"></i></span>
+                                <span class="rv-delivery-doc-copy">
+                                    <strong>Comprobante</strong>
+                                    <small id="delivery-bill-label">No disponible</small>
+                                </span>
+                                <i class="fas fa-external-link-alt rv-delivery-doc-arrow"></i>
+                            </a>
+                            <a class="rv-delivery-doc-btn" id="btn-delivery-constancy"
+                               href="#" download>
+                                <span class="rv-delivery-doc-icon is-constancy"><i class="fas fa-file-signature"></i></span>
+                                <span class="rv-delivery-doc-copy">
+                                    <strong>Constancia de entrega</strong>
+                                    <small>Descargar para firma en recepción</small>
+                                </span>
+                                <i class="fas fa-download rv-delivery-doc-arrow"></i>
+                            </a>
+                        </div>
+                    </section>
+
+                    <section class="rv-delivery-panel">
+                        <div class="rv-delivery-panel-head">
+                            <h6><i class="fas fa-clipboard-check"></i> Estado de la encomienda</h6>
+                            <small>Seleccione una opción antes de validar</small>
+                        </div>
+                        <p class="rv-delivery-status-hint">
+                            Por defecto queda en <strong>Sin entregar</strong>. Elija el estado y use
+                            <strong>Validar encomienda y entregar</strong> para confirmar la entrega.
+                            La constancia puede descargarse por separado cuando lo necesite.
+                        </p>
+                        <input type="hidden" id="delivery-type-commodity" value="S">
+                        <input type="hidden" id="delivery-order-id" value="">
+                        <div class="rv-commodity-status-options" id="delivery-type-commodity-options"></div>
+                    </section>
+                </div>
+            </div>
+            <div class="modal-footer rv-delivery-modal-footer">
+                <button type="button" class="rv-btn rv-btn-outline" data-dismiss="modal">Cerrar</button>
+                <button type="button" class="rv-btn rv-btn-outline" id="btn-delivery-apply-status">
+                    <i class="fas fa-save"></i> Guardar estado
+                </button>
+                <button type="button" class="rv-btn rv-btn-search" id="btn-delivery-validate">
+                    <i class="fas fa-check-double"></i> Validar encomienda y entregar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extrajs %}
+<script type="text/javascript">
+(function () {
+    var collectionData = null;
+    var deliveryData = null;
+    var csrfToken = $('#reparto-search-form [name=csrfmiddlewaretoken]').val();
+    var DOC_LENGTHS = { '01': 8, '06': 11 };
+    var DOC_NAMES = { '01': 'DNI', '06': 'RUC' };
+    var GENERIC_CLIENT_DNI = '00000000';
+    var GENERIC_CLIENT_NAME = 'CLIENTES VARIOS';
+    var STATUS_ICONS = {
+        S: 'fa-clock',
+        E: 'fa-check-circle',
+        A: 'fa-ban',
+        I: 'fa-warehouse'
+    };
+
+    function searchReception() {
+        var $btn = $('#btn-reparto-search');
+        $btn.prop('disabled', true);
+        $('#reparto-results').html(
+            '<div class="rv-report-loading"><i class="fas fa-spinner fa-spin"></i> Consultando encomiendas de reparto…</div>'
+        );
+        $.ajax({
+            url: '{% url "comercial:reparto_report" %}',
+            type: 'POST',
+            data: $('#reparto-search-form').serialize(),
+            success: function (response) {
+                $('#reparto-results').html(response.grid);
+            },
+            error: function (xhr) {
+                var message = xhr.responseJSON && xhr.responseJSON.error
+                    ? xhr.responseJSON.error : 'No fue posible consultar las encomiendas.';
+                toastr.warning(message);
+                $('#reparto-results').html(
+                    '<div class="rv-report-empty"><i class="fas fa-exclamation-circle"></i><p>' +
+                    $('<div>').text(message).html() + '</p></div>'
+                );
+            },
+            complete: function () { $btn.prop('disabled', false); }
+        });
+    }
+
+    function formatAmount(value) {
+        var num = parseFloat(value);
+        if (isNaN(num)) return '0.00';
+        return num.toFixed(2);
+    }
+
+    function escapeHtml(value) {
+        return $('<div>').text(value == null ? '' : String(value)).html();
+    }
+
+    function partyDocLabel(party) {
+        if (!party) return 'Sin documento';
+        var doc = (party.document_number || '').trim();
+        if (!doc) return 'Sin documento';
+        var type = party.document_type || '';
+        return (DOC_NAMES[type] || 'Doc.') + ' ' + doc;
+    }
+
+    function renderTypeCommodityOptions($container, $hidden, choices, selected) {
+        var current = selected || 'S';
+        $hidden.val(current);
+        var html = (choices || []).map(function (item) {
+            var active = item.code === current ? ' is-active' : '';
+            var icon = STATUS_ICONS[item.code] || 'fa-circle';
+            return (
+                '<button type="button" class="rv-commodity-status-btn rv-commodity-status-' +
+                String(item.code).toLowerCase() + active + '" data-code="' + escapeHtml(item.code) +
+                '" aria-pressed="' + (item.code === current ? 'true' : 'false') + '">' +
+                '<span class="rv-commodity-status-leading"><i class="fas ' + icon + '"></i></span>' +
+                '<span class="rv-commodity-status-copy">' +
+                '<strong>' + escapeHtml(item.label) + '</strong>' +
+                '</span>' +
+                '<span class="rv-commodity-status-check" aria-hidden="true">' +
+                '<i class="fas fa-check"></i></span></button>'
+            );
+        }).join('');
+        $container.html(html);
+    }
+
+    function bindTypeCommodityClicks($container, $hidden) {
+        $container.off('click.rvStatus').on('click.rvStatus', '.rv-commodity-status-btn', function () {
+            var code = $(this).data('code');
+            $hidden.val(code);
+            $container.find('.rv-commodity-status-btn')
+                .removeClass('is-active')
+                .attr('aria-pressed', 'false');
+            $(this).addClass('is-active').attr('aria-pressed', 'true');
+        });
+    }
+
+    function fillParty($name, $doc, $phone, $phoneRow, party) {
+        $name.text((party && party.names) || '—');
+        $doc.text(partyDocLabel(party));
+        var phone = party && party.phone ? String(party.phone).trim() : '';
+        if (phone) {
+            $phone.text(phone);
+            $phoneRow.removeClass('d-none');
+        } else {
+            $phone.text('—');
+            $phoneRow.addClass('d-none');
+        }
+    }
+
+    function setDeliveryDocLink($link, url, enabled, labelText) {
+        if (enabled && url) {
+            $link.removeClass('is-disabled')
+                .attr({ href: url, 'aria-disabled': 'false', tabindex: '0' });
+        } else {
+            $link.addClass('is-disabled')
+                .attr({ href: '#', 'aria-disabled': 'true', tabindex: '-1' });
+        }
+        if (labelText != null) {
+            $link.find('.rv-delivery-doc-copy small').first().text(labelText);
+        }
+    }
+
+    function updateTypeCommodity(orderId, typeCommodity) {
+        return $.post('{% url "comercial:update_reception_type_commodity" %}', {
+            csrfmiddlewaretoken: csrfToken,
+            order_id: orderId,
+            type_commodity: typeCommodity
+        });
+    }
+
+    function downloadConstancy(url) {
+        if (!url) return;
+        var link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', '');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+
+    function docLengthFor(type) {
+        return DOC_LENGTHS[type] || null;
+    }
+
+    function validateDocNumber(nro, type, who) {
+        var len = docLengthFor(type);
+        if (!len) return true;
+        var value = String(nro || '').trim();
+        if (!/^\d+$/.test(value) || value.length !== len) {
+            toastr.warning(
+                'El ' + (DOC_NAMES[type] || 'documento') + (who ? ' del ' + who : '') +
+                ' debe tener exactamente ' + len + ' dígitos'
+            );
+            return false;
+        }
+        return true;
+    }
+
+    function applyDocMaxLength($input, type) {
+        var len = docLengthFor(type);
+        if (len) {
+            $input.attr({ maxlength: len, inputmode: 'numeric' });
+            var value = String($input.val() || '').replace(/\D/g, '');
+            if (value.length > len) value = value.slice(0, len);
+            $input.val(value);
+        } else {
+            $input.attr({ maxlength: 20, inputmode: 'text' });
+        }
+    }
+
+    function setDocSearchLoading(loading) {
+        var $group = $('#collection-client-doc-group');
+        $group.toggleClass('is-searching', loading);
+        $group.find('.rv-doc-search-overlay').attr('aria-busy', loading ? 'true' : 'false');
+        $group.find('.rv-doc-search-btn').prop('disabled', loading);
+    }
+
+    function applyGenericBillingClient(triggerSearch) {
+        $('#collection-client-doc-type').val('01');
+        applyDocMaxLength($('#collection-client-doc'), '01');
+        $('#collection-client-doc').val(GENERIC_CLIENT_DNI);
+        if (!($('#collection-client-name').val() || '').trim()) {
+            $('#collection-client-name').val(GENERIC_CLIENT_NAME);
+        }
+        updateConfirmState();
+        if (triggerSearch) searchClientDocument();
+    }
+
+    function ensureBillingClientFilled(forInvoice) {
+        var docNumber = ($('#collection-client-doc').val() || '').trim();
+        var names = ($('#collection-client-name').val() || '').trim();
+        if (docNumber && names) return true;
+        if (forInvoice) {
+            toastr.warning('El documento y el nombre del cliente no pueden estar vacíos.');
+            return false;
+        }
+        applyGenericBillingClient(false);
+        docNumber = ($('#collection-client-doc').val() || '').trim();
+        names = ($('#collection-client-name').val() || '').trim();
+        if (!docNumber || !names) {
+            toastr.warning('El documento y el nombre del cliente no pueden estar vacíos.');
+            return false;
+        }
+        toastr.info('Sin DNI: se utilizará CLIENTES VARIOS (' + GENERIC_CLIENT_DNI + ').');
+        return true;
+    }
+
+    function searchClientDocument() {
+        var type = $('#collection-client-doc-type').val();
+        var nro = ($('#collection-client-doc').val() || '').trim();
+        if (!nro) {
+            toastr.warning('Ingrese número de documento');
+            return;
+        }
+        if (!validateDocNumber(nro, type, 'cliente')) return;
+
+        setDocSearchLoading(true);
+        $.get('{% url "comercial:get_name_business" %}', { nro_document: nro, type: type })
+            .done(function (r) {
+                if (r.result) $('#collection-client-name').val(String(r.result).toUpperCase());
+                if (r.address) $('#collection-client-address').val(String(r.address).toUpperCase());
+                updateConfirmState();
+            })
+            .fail(function (xhr) {
+                toastr.error((xhr.responseJSON && xhr.responseJSON.error) || 'No encontrado');
+            })
+            .always(function () {
+                setDocSearchLoading(false);
+            });
+    }
+
+    function refreshBillingOptions() {
+        if (!collectionData) return;
+        var $boleta = $('input[name="document_type"][value="B"]');
+        var $factura = $('input[name="document_type"][value="F"]');
+        var selected = $('input[name="document_type"]:checked').val();
+
+        $boleta.prop('disabled', !collectionData.serials.B);
+        $factura.prop('disabled', !collectionData.serials.F);
+        $('#collection-option-B').toggleClass('is-disabled', $boleta.prop('disabled'));
+        $('#collection-option-F').toggleClass('is-disabled', $factura.prop('disabled'));
+
+        if (selected === 'F' && $factura.prop('disabled')) {
+            if (!$boleta.prop('disabled')) $boleta.prop('checked', true);
+        }
+
+        selected = $('input[name="document_type"]:checked').val();
+        $('#collection-address-required').toggleClass('d-none', selected !== 'F');
+
+        if (selected === 'F') {
+            $('#collection-document-help').text(
+                'Factura seleccionada: el tipo de documento se estableció en RUC. Complete número, razón social y dirección.'
+            );
+        } else if (collectionData.serials.F) {
+            $('#collection-document-help').text(
+                'Puede emitir boleta o factura. Boleta usa DNI y factura usa RUC automáticamente.'
+            );
+        } else {
+            $('#collection-document-help').text('Se emitirá boleta con los datos del cliente.');
+        }
+        updateConfirmState();
+    }
+
+    function applyDocTypeForBill(targetType, label) {
+        var previousType = $('#collection-client-doc-type').val();
+        $('#collection-client-doc-type').val(targetType);
+        applyDocMaxLength($('#collection-client-doc'), targetType);
+        if (previousType !== targetType) {
+            $('#collection-client-doc').val('');
+            toastr.info(label + ' seleccionada: complete el ' + (DOC_NAMES[targetType] || 'documento') + ' del cliente.');
+            $('#collection-client-doc').focus();
+        }
+        refreshBillingOptions();
+    }
+
+    function applyFacturaRucMode() {
+        applyDocTypeForBill('06', 'Factura');
+    }
+
+    function applyBoletaDniMode() {
+        applyDocTypeForBill('01', 'Boleta');
+    }
+
+    function updateConfirmState() {
+        var canSubmit = collectionData && collectionData.cash.is_open &&
+            $('#collection-confirm').prop('checked') &&
+            $('input[name="document_type"]:checked:not(:disabled)').length > 0 &&
+            $('input[name="payment_method"]:checked').length > 0 &&
+            ($('#collection-client-name').val() || '').trim() &&
+            ($('#collection-client-doc').val() || '').trim();
+        $('#btn-confirm-collection').prop('disabled', !canSubmit);
+    }
+
+    $('#reparto-search-form').on('submit', function (event) {
+        event.preventDefault();
+        var dni = $('#reparto-dni').val().replace(/\D/g, '');
+        $('#reparto-dni').val(dni);
+        if (dni && dni.length !== 8) {
+            toastr.warning('Ingrese los 8 dígitos del DNI.');
+            return;
+        }
+        searchReception();
+    });
+
+    $('#reparto-dni').on('input', function () {
+        this.value = this.value.replace(/\D/g, '').slice(0, 8);
+        var searchingByDni = this.value.length > 0;
+        $('#reparto-start-date, #reparto-end-date').prop('disabled', searchingByDni);
+    });
+
+    $(document).on('click', '.btn-collect-destination', function () {
+        var orderId = $(this).data('id');
+        collectionData = null;
+        $('#destination-payment-form')[0].reset();
+        $('#collection-order-id').val(orderId);
+        $('#collection-type-commodity').val('S');
+        $('input[name="payment_method"][value="E"]').prop('checked', true);
+        $('#collection-content').addClass('d-none');
+        $('#collection-loading').removeClass('d-none').html(
+            '<i class="fas fa-spinner fa-spin"></i> Validando encomienda, series y caja…'
+        );
+        $('#btn-confirm-collection').prop('disabled', true);
+        $('#destination-payment-modal').modal('show');
+
+        $.get('{% url "comercial:reception_billing_data" %}', { order_id: orderId })
+            .done(function (data) {
+                collectionData = data;
+                $('#collection-order-label').text('Orden ' + data.order_number);
+                $('#collection-order-number').text(data.order_number);
+                $('#collection-amount').text(formatAmount(data.amount));
+                $('#collection-client-doc-type').val(data.client.document_type || '01');
+                $('#collection-client-doc').val(data.client.document_number || '');
+                $('#collection-client-name').val(data.client.names || '');
+                $('#collection-client-address').val(data.client.address || '');
+                $('#collection-serial-B').text(data.serials.B || 'Sin configurar');
+                $('#collection-serial-F').text(data.serials.F || 'Sin configurar');
+                applyDocMaxLength($('#collection-client-doc'), $('#collection-client-doc-type').val());
+                var needsGenericClient = data.used_generic_client ||
+                    !($('#collection-client-doc').val() || '').trim();
+                if (needsGenericClient) {
+                    applyGenericBillingClient(true);
+                    toastr.info('Esta encomienda no tiene DNI. Se usará CLIENTES VARIOS (' + GENERIC_CLIENT_DNI + ').');
+                }
+
+                renderTypeCommodityOptions(
+                    $('#collection-type-commodity-options'),
+                    $('#collection-type-commodity'),
+                    data.type_commodity_choices,
+                    'S'
+                );
+                bindTypeCommodityClicks(
+                    $('#collection-type-commodity-options'),
+                    $('#collection-type-commodity')
+                );
+                $('#btn-collection-download-constancy')
+                    .attr('href', data.delivery_url || '#')
+                    .removeClass('is-busy is-disabled')
+                    .off('click.rvConstancy')
+                    .on('click.rvConstancy', function (event) {
+                        event.preventDefault();
+                        var url = $(this).attr('href');
+                        if (!url || url === '#') {
+                            toastr.warning('La constancia no está disponible.');
+                            return;
+                        }
+                        downloadConstancy(url);
+                    });
+
+                var $boleta = $('input[name="document_type"][value="B"]');
+                var $factura = $('input[name="document_type"][value="F"]');
+                if (data.serials.B) $boleta.prop('checked', true);
+                else if (data.serials.F) $factura.prop('checked', true);
+
+                $('#collection-cash-status')
+                    .toggleClass('is-valid', data.cash.is_open)
+                    .toggleClass('is-invalid', !data.cash.is_open)
+                    .html('<i class="fas ' + (data.cash.is_open ? 'fa-check-circle' : 'fa-exclamation-triangle') +
+                          '"></i><div><strong>' + (data.cash.is_open ? 'Caja validada' : 'Caja no disponible') +
+                          '</strong><span>' + $('<div>').text(data.cash.message).html() + '</span></div>');
+
+                refreshBillingOptions();
+                $('#collection-loading').addClass('d-none');
+                $('#collection-content').removeClass('d-none');
+            })
+            .fail(function (xhr) {
+                var message = xhr.responseJSON && xhr.responseJSON.error
+                    ? xhr.responseJSON.error : 'No se pudo preparar el cobro.';
+                $('#collection-loading').html(
+                    '<div class="rv-collection-load-error"><i class="fas fa-exclamation-circle"></i> ' +
+                    $('<div>').text(message).html() + '</div>'
+                );
+                toastr.error(message);
+            });
+    });
+
+    $(document).on('click', '.btn-cash-delivery', function () {
+        var orderId = $(this).data('id');
+        deliveryData = null;
+        $('#delivery-order-id').val(orderId);
+        $('#delivery-type-commodity').val('S');
+        $('#delivery-content').addClass('d-none');
+        $('#delivery-loading').removeClass('d-none').html(
+            '<i class="fas fa-spinner fa-spin"></i> Cargando datos de la encomienda…'
+        );
+        $('#cash-delivery-modal').modal('show');
+
+        $.get('{% url "comercial:reception_delivery_data" %}', { order_id: orderId })
+            .done(function (data) {
+                deliveryData = data;
+                $('#delivery-order-label').text('Orden ' + data.order_number);
+                $('#delivery-order-number').text(data.order_number);
+                $('#delivery-origin-office').text(data.origin_office || '—');
+                $('#delivery-destination-office').text(data.destination_office || '—');
+                $('#delivery-amount').text(formatAmount(data.amount));
+                $('#delivery-way-to-pay').text(data.way_to_pay_label || 'Al contado');
+                $('#delivery-transfer-date').text(data.transfer_date || '—');
+                $('#delivery-create-date').text(data.create_date || '—');
+                $('#delivery-status-transport').text(data.status_transport_label || '—');
+                $('#delivery-type-guide').text(data.type_guide_label || '—');
+
+                fillParty(
+                    $('#delivery-sender-name'),
+                    $('#delivery-sender-doc'),
+                    $('#delivery-sender-phone'),
+                    $('#delivery-sender-phone-row'),
+                    data.sender
+                );
+                fillParty(
+                    $('#delivery-recipient-name'),
+                    $('#delivery-recipient-doc'),
+                    $('#delivery-recipient-phone'),
+                    $('#delivery-recipient-phone-row'),
+                    data.recipient
+                );
+
+                var detailsHtml = (data.details || []).map(function (item) {
+                    var qty = escapeHtml(item.quantity) + ' ' + escapeHtml(item.unit || '');
+                    var weight = item.weight ? (' · ' + escapeHtml(item.weight) + ' kg') : '';
+                    return (
+                        '<div class="rv-delivery-detail-item">' +
+                        '<div class="rv-delivery-detail-main">' +
+                        '<strong>' + escapeHtml(item.description) + '</strong>' +
+                        '<small>' + qty + weight + '</small></div>' +
+                        '<span class="rv-delivery-detail-qty">' + escapeHtml(item.quantity) + '</span>' +
+                        '</div>'
+                    );
+                }).join('') || '<span class="text-muted">Sin detalle de bultos</span>';
+                $('#delivery-details').html(detailsHtml);
+
+                if (data.observation) {
+                    $('#delivery-observation')
+                        .removeClass('d-none')
+                        .html('<i class="fas fa-comment-alt"></i> ' + escapeHtml(data.observation));
+                } else {
+                    $('#delivery-observation').addClass('d-none').empty();
+                }
+
+                setDeliveryDocLink(
+                    $('#btn-delivery-order-service'),
+                    data.order_service_url,
+                    true,
+                    'Ticket / guía operativa'
+                );
+                setDeliveryDocLink(
+                    $('#btn-delivery-bill-pdf'),
+                    data.bill_pdf_url,
+                    !!data.bill_pdf_available,
+                    data.bill_pdf_available ? (data.bill_label || 'Comprobante electrónico') : 'No disponible'
+                );
+                setDeliveryDocLink(
+                    $('#btn-delivery-constancy'),
+                    data.delivery_url,
+                    true,
+                    'Descargar para firma en recepción'
+                );
+
+                renderTypeCommodityOptions(
+                    $('#delivery-type-commodity-options'),
+                    $('#delivery-type-commodity'),
+                    data.type_commodity_choices,
+                    'S'
+                );
+                bindTypeCommodityClicks(
+                    $('#delivery-type-commodity-options'),
+                    $('#delivery-type-commodity')
+                );
+
+                $('#delivery-loading').addClass('d-none');
+                $('#delivery-content').removeClass('d-none');
+            })
+            .fail(function (xhr) {
+                var message = xhr.responseJSON && xhr.responseJSON.error
+                    ? xhr.responseJSON.error : 'No se pudo cargar la encomienda.';
+                $('#delivery-loading').html(
+                    '<div class="rv-collection-load-error"><i class="fas fa-exclamation-circle"></i> ' +
+                    escapeHtml(message) + '</div>'
+                );
+                toastr.error(message);
+            });
+    });
+
+    $(document).on('click', '#btn-delivery-bill-pdf.is-disabled, #btn-delivery-order-service.is-disabled, #btn-delivery-constancy.is-disabled', function (e) {
+        e.preventDefault();
+    });
+
+    $('#btn-delivery-constancy').on('click', function (event) {
+        if ($(this).hasClass('is-disabled')) {
+            event.preventDefault();
+            return;
+        }
+        var url = $(this).attr('href');
+        if (!url || url === '#') {
+            event.preventDefault();
+            toastr.warning('La constancia no está disponible.');
+            return;
+        }
+        event.preventDefault();
+        downloadConstancy(url);
+    });
+
+    $('#btn-delivery-apply-status').on('click', function () {
+        if (!deliveryData) return;
+        var $btn = $(this);
+        var selected = $('#delivery-type-commodity').val() || 'S';
+        $btn.prop('disabled', true);
+        updateTypeCommodity(deliveryData.order_id, selected)
+            .done(function (response) {
+                toastr.success(response.message);
+                $('#cash-delivery-modal').modal('hide');
+                searchReception();
+            })
+            .fail(function (xhr) {
+                var message = xhr.responseJSON && xhr.responseJSON.error
+                    ? xhr.responseJSON.error : 'No se pudo actualizar el estado.';
+                toastr.error(message);
+            })
+            .always(function () {
+                $btn.prop('disabled', false);
+            });
+    });
+
+    $('#btn-delivery-validate').on('click', function () {
+        if (!deliveryData) return;
+        var $btn = $(this);
+        var selected = $('#delivery-type-commodity').val() || 'S';
+        if (selected === 'S') {
+            selected = 'E';
+            $('#delivery-type-commodity').val('E');
+            $('#delivery-type-commodity-options .rv-commodity-status-btn')
+                .removeClass('is-active')
+                .attr('aria-pressed', 'false');
+            $('#delivery-type-commodity-options .rv-commodity-status-btn[data-code="E"]')
+                .addClass('is-active')
+                .attr('aria-pressed', 'true');
+        }
+        $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Validando…');
+        updateTypeCommodity(deliveryData.order_id, selected)
+            .done(function (response) {
+                toastr.success(response.message);
+                $('#cash-delivery-modal').modal('hide');
+                searchReception();
+            })
+            .fail(function (xhr) {
+                var message = xhr.responseJSON && xhr.responseJSON.error
+                    ? xhr.responseJSON.error : 'No se pudo validar la entrega.';
+                toastr.error(message);
+            })
+            .always(function () {
+                $btn.prop('disabled', false)
+                    .html('<i class="fas fa-check-double"></i> Validar encomienda y entregar');
+            });
+    });
+
+    $('#collection-client-doc-type').on('change', function () {
+        applyDocMaxLength($('#collection-client-doc'), $(this).val());
+        if ($('input[name="document_type"]:checked').val() === 'F' && $(this).val() !== '06') {
+            $('input[name="document_type"][value="B"]').prop('checked', true);
+            toastr.info('Se cambió a boleta porque el documento ya no es RUC.');
+        }
+        refreshBillingOptions();
+    });
+
+    $('#collection-client-doc').on('input', function () {
+        var type = $('#collection-client-doc-type').val();
+        if (docLengthFor(type)) {
+            var clean = String($(this).val() || '').replace(/\D/g, '');
+            if (clean !== $(this).val()) $(this).val(clean);
+        }
+        updateConfirmState();
+    });
+
+    $('#collection-client-name, #collection-client-address').on('input', updateConfirmState);
+    $('#collection-confirm').on('change', updateConfirmState);
+    $('input[name="payment_method"]').on('change', updateConfirmState);
+
+    $('input[name="document_type"]').on('change', function () {
+        if (!$(this).is(':checked')) return;
+        if ($(this).val() === 'F') {
+            applyFacturaRucMode();
+        } else if ($(this).val() === 'B') {
+            applyBoletaDniMode();
+        } else {
+            refreshBillingOptions();
+        }
+    });
+
+    $('#collection-btn-search-client').on('click', searchClientDocument);
+    $('#collection-client-doc').on('keydown', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            searchClientDocument();
+        }
+    });
+
+    $('#destination-payment-form').on('submit', function (event) {
+        event.preventDefault();
+        if ($('#btn-confirm-collection').prop('disabled')) return;
+
+        var selected = $('input[name="document_type"]:checked').val();
+        if (!ensureBillingClientFilled(selected === 'F')) return;
+
+        var docType = $('#collection-client-doc-type').val();
+        var docNumber = ($('#collection-client-doc').val() || '').trim();
+        var address = ($('#collection-client-address').val() || '').trim();
+
+        if (!validateDocNumber(docNumber, docType, 'cliente')) return;
+        if (!$('input[name="payment_method"]:checked').val()) {
+            toastr.warning('Seleccione el tipo de pago.');
+            return;
+        }
+        if (selected === 'F') {
+            if (docType !== '06' || docNumber.length !== 11) {
+                toastr.warning('Para factura el cliente debe tener un RUC válido de 11 dígitos.');
+                return;
+            }
+            if (!address) {
+                toastr.warning('Para factura indique la dirección del cliente.');
+                $('#collection-client-address').focus();
+                return;
+            }
+        }
+
+        var $button = $('#btn-confirm-collection');
+        $button.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Emitiendo en 4Fact…');
+        var pdfWindow = window.open('', '_blank');
+
+        $.post('{% url "comercial:collect_destination_payment" %}', $(this).serialize())
+            .done(function (response) {
+                toastr.success(response.message);
+                $('#destination-payment-modal').modal('hide');
+                if (pdfWindow) pdfWindow.location = response.pdf_url;
+                else window.open(response.pdf_url, '_blank');
+                searchReception();
+            })
+            .fail(function (xhr) {
+                if (pdfWindow) pdfWindow.close();
+                var message = xhr.responseJSON && xhr.responseJSON.error
+                    ? xhr.responseJSON.error : 'No se pudo completar el cobro.';
+                toastr.error(message);
+                $button.prop('disabled', false);
+            })
+            .always(function () {
+                $button.html('<i class="fas fa-shield-alt"></i> Confirmar cobro y emitir');
+            });
+    });
+
+    searchReception();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,204 @@
+<input type="hidden" id="id_programming" name="programming" value="{% if programming_obj %}{{ programming_obj.id }}{% endif %}">
+
+<div class="rv-prog-form-sections">
+    <section class="rv-prog-form-block">
+        <h6 class="rv-prog-form-block-title"><i class="fas fa-shipping-fast"></i> Servicio y sede</h6>
+        <div class="rv-form-grid">
+            <div class="rv-form-group rv-form-group-required">
+                <label for="id_service_type">Servicio</label>
+                <select class="rv-form-control" id="id_service_type" name="service_type" required>
+                    {% for code, label in service_types %}
+                        <option value="{{ code }}"
+                            {% if programming_obj and programming_obj.service_type == code %}selected{% elif not programming_obj and code == 'V' %}selected{% endif %}>
+                            {{ label }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="rv-form-group rv-form-group-required">
+                <label for="id_origin">Sede origen</label>
+                <select class="rv-form-control" id="id_origin" name="origin" required>
+                    <option selected value="{{ subsidiary_origin.id }}">{{ subsidiary_origin.name }}</option>
+                </select>
+            </div>
+
+            <div class="rv-form-group" id="route-field">
+                <label for="id_route">Ruta</label>
+                <select class="rv-form-control" id="id_route" name="route">
+                    <option value="">Sin ruta asignada</option>
+                    {% for route in available_routes %}
+                        <option value="{{ route.id }}"
+                            {% if programming_obj and programming_obj.route_id == route.id %}selected{% endif %}>
+                            {{ route.display_name }}
+                        </option>
+                    {% endfor %}
+                </select>
+                <small class="rv-field-hint">
+                    <a href="{% url 'comercial:route_list' %}" target="_blank">Gestionar rutas <i class="fas fa-external-link-alt"></i></a>
+                </small>
+            </div>
+        </div>
+    </section>
+
+    <section class="rv-prog-form-block rv-prog-crew-block">
+        <h6 class="rv-prog-form-block-title"><i class="fas fa-truck"></i> Unidad y tripulación</h6>
+        <div class="rv-form-grid">
+            <div class="rv-form-group rv-form-group-required rv-form-group-full">
+                <label for="id_truck">Vehículo</label>
+                <select class="rv-form-control" id="id_truck" name="truck" required>
+                    <option value="" disabled {% if not programming_obj %}selected{% endif %}>Seleccione placa</option>
+                    {% for truck in trucks %}
+                        <option value="{{ truck.id }}"
+                                data-driver="{{ truck.driver_id|default:'' }}"
+                                data-has-layout="{{ truck.seat_layout_id|yesno:'1,0' }}"
+                                {% if programming_obj and programming_obj.truck_id == truck.id %}selected{% endif %}>
+                            {{ truck.license_plate }} — {% if truck.driver %}{{ truck.driver.full_name }}{% else %}Sin conductor{% endif %}
+                        </option>
+                    {% endfor %}
+                </select>
+                <span class="rv-truck-no-layout" id="truck-no-layout-hint" hidden>
+                    <i class="fas fa-exclamation-circle"></i> Sin plano de asientos asignado
+                </span>
+            </div>
+        </div>
+
+        <div class="rv-prog-crew-grid">
+            <div class="rv-prog-crew-card rv-prog-crew-pilot">
+                <div class="rv-prog-crew-card-head">
+                    <span class="rv-prog-crew-icon"><i class="fas fa-id-card"></i></span>
+                    <div>
+                        <strong>Conductor</strong>
+                        <span>Responsable principal del viaje</span>
+                    </div>
+                </div>
+                <div class="rv-form-group rv-form-group-required mb-0">
+                    <label for="id_pilot" class="sr-only">Conductor</label>
+                    <select class="rv-form-control" id="id_pilot" name="pilot" required>
+                        <option value="" disabled {% if not selected_pilot_id %}selected{% endif %}>Seleccione conductor</option>
+                        {% for driver in drivers %}
+                            <option value="{{ driver.id }}"
+                                    data-license="{{ driver.license_number }}"
+                                    data-license-type="{{ driver.get_license_type_display }}"
+                                    {% if selected_pilot_id == driver.id %}selected{% endif %}>
+                                {{ driver.full_name }}{% if driver.license_number and driver.license_number|upper != 'PENDIENTE' %} · {{ driver.license_number }}{% endif %}
+                            </option>
+                        {% empty %}
+                            <option value="" disabled>No hay conductores activos</option>
+                        {% endfor %}
+                    </select>
+                    <small class="rv-field-hint" id="pilot-license-hint">
+                        {% if selected_pilot_license and selected_pilot_license|upper != 'PENDIENTE' %}Lic. {{ selected_pilot_license }}{% else %}Se mostrará la licencia al seleccionar{% endif %}
+                    </small>
+                </div>
+            </div>
+
+            <div class="rv-prog-crew-card rv-prog-crew-copilot">
+                <div class="rv-prog-crew-card-head">
+                    <span class="rv-prog-crew-icon"><i class="fas fa-user-friends"></i></span>
+                    <div>
+                        <strong>Copiloto <span class="rv-prog-optional">(opcional)</span></strong>
+                        <span>Apoyo en ruta</span>
+                    </div>
+                </div>
+                <div class="rv-form-group mb-0">
+                    <label for="id_copilot" class="sr-only">Copiloto</label>
+                    <select class="rv-form-control" id="id_copilot" name="copilot">
+                        <option value="" {% if not selected_copilot_id %}selected{% endif %}>Sin copiloto</option>
+                        {% for driver in drivers %}
+                            <option value="{{ driver.id }}"
+                                    data-license="{{ driver.license_number }}"
+                                    {% if selected_copilot_id == driver.id %}selected{% endif %}>
+                                {{ driver.full_name }}{% if driver.license_number and driver.license_number|upper != 'PENDIENTE' %} · {{ driver.license_number }}{% endif %}
+                            </option>
+                        {% endfor %}
+                    </select>
+                    <small class="rv-field-hint" id="copilot-license-hint">
+                        {% if selected_copilot_license and selected_copilot_license|upper != 'PENDIENTE' %}Lic. {{ selected_copilot_license }}{% else %}Opcional{% endif %}
+                    </small>
+                </div>
+            </div>
+        </div>
+        {% if not drivers %}
+        <div class="rv-prog-drivers-empty">
+            <i class="fas fa-exclamation-circle"></i>
+            No hay conductores activos.
+            <a href="{% url 'comercial:driver_list' %}" target="_blank">Registrar conductores</a>
+        </div>
+        {% endif %}
+    </section>
+
+    <section class="rv-prog-form-block">
+        <h6 class="rv-prog-form-block-title"><i class="fas fa-calendar-alt"></i> Fechas y estado</h6>
+        <div class="rv-form-grid">
+            <div class="rv-form-group rv-form-group-required">
+                <label for="id_departure_date">Fecha salida</label>
+                <input type="date" class="rv-form-control" id="id_departure_date" name="departure_date"
+                       value="{% if programming_obj and programming_obj.departure_date %}{{ programming_obj.departure_date|date:'Y-m-d' }}{% else %}{{ current_date }}{% endif %}" required>
+            </div>
+
+            <div class="rv-form-group">
+                <label for="id_truck_exit">Hora de salida</label>
+                <input type="time" class="rv-form-control" id="id_truck_exit" name="truck_exit"
+                       value="{% if programming_obj and programming_obj.truck_exit %}{{ programming_obj.truck_exit|date:'H:i' }}{% endif %}">
+            </div>
+
+            <div class="rv-form-group">
+                <label for="id_arrival_date">Fecha llegada</label>
+                <input type="date" class="rv-form-control" id="id_arrival_date" name="arrival_date"
+                       value="{% if programming_obj and programming_obj.arrival_date %}{{ programming_obj.arrival_date|date:'Y-m-d' }}{% elif not programming_obj %}{{ current_date }}{% endif %}">
+            </div>
+
+            <div class="rv-form-group">
+                <label for="id_status">Estado</label>
+                <select class="rv-form-control" id="id_status" name="status">
+                    {% for code, label in choices_status %}
+                        <option value="{{ code }}"
+                            {% if programming_obj and programming_obj.status == code %}selected{% elif not programming_obj and code == 'P' %}selected{% endif %}>
+                            {{ label }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="rv-form-group rv-form-group-full">
+                <label for="id_observation">Observaciones</label>
+                <input type="text" class="rv-form-control" id="id_observation" name="observation"
+                       maxlength="200"
+                       value="{% if programming_obj and programming_obj.observation %}{{ programming_obj.observation }}{% endif %}"
+                       placeholder="Notas del viaje (opcional)" autocomplete="off">
+            </div>
+        </div>
+    </section>
+
+    <section class="rv-prog-form-block rv-prog-form-block-muted">
+        <h6 class="rv-prog-form-block-title"><i class="fas fa-file-alt"></i> Manifiesto y cuota</h6>
+        <div class="rv-form-grid">
+            <div class="rv-form-group">
+                <label for="id_manifest_amount">Monto de manifiesto (S/)</label>
+                <input type="number" class="rv-form-control" id="id_manifest_amount" name="manifest_amount"
+                       min="0" step="0.01"
+                       value="{% if programming_obj %}{{ programming_obj.manifest_amount|stringformat:'.2f' }}{% else %}{{ manifest_default|stringformat:'.2f' }}{% endif %}">
+                <small class="rv-field-hint">Pedregal S/ 8 · Arequipa S/ 15. Se puede cambiar al vender.</small>
+            </div>
+            <div class="rv-form-group">
+                <label for="id_daily_quota">Cuota diaria (S/)</label>
+                <input type="number" class="rv-form-control" id="id_daily_quota" name="daily_quota"
+                       min="0" step="0.01"
+                       value="{% if programming_obj %}{{ programming_obj.daily_quota|stringformat:'.2f' }}{% else %}30.00{% endif %}">
+                <small class="rv-field-hint">S/ 30 por viaje, en cualquier sede.</small>
+            </div>
+            <div class="rv-form-group">
+                <label for="id_serial">Serie</label>
+                <input type="text" class="rv-form-control" id="id_serial" name="serial"
+                       value="{{ serial|default_if_none:'' }}" placeholder="Ej. T001">
+            </div>
+
+            <div class="rv-form-group">
+                <label for="id_correlative">Correlativo</label>
+                <input type="text" class="rv-form-control" id="id_correlative" name="correlative"
+                       value="{{ correlative|default_if_none:'' }}" placeholder="Ej. 00001">
+            </div>
+        </div>
+    </section>
+</div>

@@ -1,0 +1,1611 @@
+.rv-pass-layout {
+    display: grid;
+    grid-template-columns: minmax(420px, 560px) minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
+}
+.rv-pass-form {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem 0.85rem;
+    align-items: end;
+}
+.rv-pass-form .rv-form-group { min-width: 0; }
+.rv-pass-span { grid-column: 1 / -1; }
+.rv-pass-form .rv-form-control,
+.rv-pass-form select.rv-form-control {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+.rv-pass-seatbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+    padding: 0.7rem 0.85rem;
+    border-radius: 10px;
+    background: #f4f7fb;
+    border: 1px solid var(--rv-border);
+}
+.rv-pass-seatbar b {
+    display: block;
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.35rem;
+    color: var(--rv-primary);
+    line-height: 1.1;
+}
+.rv-pass-seatbar span { color: var(--rv-text-muted); font-size: 0.78rem; }
+.rv-pass-pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0.2rem 0.7rem;
+    border-radius: 999px;
+    background: #fff;
+    border: 1px solid var(--rv-border);
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--rv-text);
+}
+.rv-pass-actions {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 1fr;
+    gap: 0.5rem;
+    margin-top: 0.15rem;
+}
+.rv-pass-actions .rv-btn {
+    width: 100%;
+    min-height: var(--rv-control-h);
+    height: var(--rv-control-h);
+    margin: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+.rv-pass-actions .rv-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+.rv-pass-note { margin: 0.75rem 0 0; color: var(--rv-text-muted); font-size: 0.82rem; }
+
+.rv-pass-stats { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.rv-pass-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 28px;
+    padding: 0.15rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+.rv-pass-chip-free { background: #ecfdf5; color: #047857; }
+.rv-pass-chip-sold { background: #fee2e2; color: #991b1b; }
+.rv-pass-chip-hold { background: #fef3c7; color: #92400e; }
+
+.rv-pass-floors { display: flex; gap: 0.4rem; margin-bottom: 0.75rem; }
+.rv-pass-floors button {
+    border: 1px solid var(--rv-border);
+    background: #fff;
+    color: var(--rv-text-muted);
+    border-radius: 999px;
+    min-height: 34px;
+    padding: 0 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.rv-pass-floors button.is-on {
+    background: var(--rv-primary);
+    border-color: var(--rv-primary);
+    color: #fff;
+}
+
+.rv-pass-cabin {
+    margin: 0 auto;
+    padding: 0.85rem 0.75rem 1rem;
+    border-radius: 28px 28px 18px 18px;
+    background: linear-gradient(180deg, #eef3f8 0%, #f8fafc 18%, #fff 100%);
+    border: 1px solid #d5e0ea;
+    box-shadow: inset 0 0 0 6px #fff;
+}
+.rv-pass-cabin-van { max-width: 560px; }
+.rv-pass-cabin-coach { max-width: 820px; }
+.rv-pass-windshield {
+    height: 28px;
+    margin: 0 18% 0.7rem;
+    border-radius: 0 0 16px 16px;
+    background: linear-gradient(180deg, #c5d4e2, #e8eef4);
+    color: #5b7084;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.rv-pass-row {
+    display: grid;
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    gap: 0.35rem;
+    margin-bottom: 0.35rem;
+}
+.rv-pass-seat,
+.rv-pass-gap {
+    min-width: 0;
+    min-height: 74px;
+    border-radius: 12px;
+}
+.rv-pass-gap { background: transparent; }
+.rv-pass-seat {
+    border: 1px solid #c9d6e2;
+    background: #fff;
+    color: var(--rv-primary);
+    font-family: 'Outfit', sans-serif;
+    font-weight: 700;
+    font-size: 1.45rem;
+    cursor: pointer;
+    overflow: hidden;
+    padding: 0 0.2rem;
+}
+.rv-pass-seat.is-free:hover { border-color: var(--rv-primary); box-shadow: 0 0 0 3px rgba(36, 80, 110, 0.12); }
+.rv-pass-seat.is-selected { background: var(--rv-primary); color: #fff; border-color: var(--rv-primary); }
+.rv-pass-seat.is-sold { background: #fee2e2; color: #991b1b; border-color: #fecaca; cursor: not-allowed; }
+.rv-pass-seat.is-reserved { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+.rv-pass-seat.is-driver,
+.rv-pass-seat.is-door,
+.rv-pass-seat.is-bath {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.82rem;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    cursor: default;
+    background: #e8eef4;
+    color: #5b7084;
+}
+.rv-pass-legend {
+    display: flex;
+    justify-content: center;
+    gap: 0.9rem;
+    margin-top: 0.75rem;
+    color: var(--rv-text-muted);
+    font-size: 0.78rem;
+}
+.rv-pass-legend i {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    margin-right: 0.3rem;
+    vertical-align: -1px;
+}
+.lg-free { background: #fff; border: 1px solid #c9d6e2; }
+.lg-hold { background: #fef3c7; border: 1px solid #fcd34d; }
+.lg-sold { background: #fee2e2; border: 1px solid #fecaca; }
+
+.rv-pass-trips { display: flex; flex-direction: column; gap: 0.65rem; }
+.rv-pass-trip {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+    gap: 0.75rem;
+    align-items: center;
+    background: #fff;
+    border: 1px solid var(--rv-border);
+    border-radius: 12px;
+    padding: 0.9rem 1rem;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+.rv-pass-trip strong {
+    font-family: 'Outfit', sans-serif;
+    color: var(--rv-primary);
+    font-size: 1.05rem;
+}
+.rv-pass-trip-meta { color: var(--rv-text-muted); font-size: 0.85rem; margin-top: 0.15rem; }
+.rv-pass-empty {
+    background: #fff;
+    border: 1px dashed var(--rv-border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    color: var(--rv-text-muted);
+}
+.rv-pass-empty p { margin: 0 0 0.35rem; }
+.rv-pass-date {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-width: 180px;
+}
+.rv-pass-date .rv-form-control { min-height: var(--rv-control-h); }
+
+.rv-pass-layout-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+.rv-pass-layout-form .rv-form-group { flex: 1 1 140px; min-width: 0; }
+.rv-pass-layout-form .rv-form-group:first-child { flex: 2 1 220px; }
+.rv-pass-layout-form .rv-form-group-action { flex: 0 0 160px; }
+.rv-pass-layout-form .rv-btn {
+    height: var(--rv-control-h);
+    min-height: var(--rv-control-h);
+    margin: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    width: 100%;
+}
+.rv-plan-board {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 14px;
+    align-items: stretch;
+}
+.rv-pass-layout-card {
+    display: grid;
+    grid-template-rows: auto minmax(92px, 1fr) auto;
+    gap: 0.75rem;
+    align-content: start;
+    height: 100%;
+    margin: 0;
+    background: #fff;
+    border: 1px solid var(--rv-border);
+    border-radius: 14px;
+    padding: 0.85rem;
+    box-shadow: 0 8px 22px rgba(18, 32, 51, 0.04);
+}
+.rv-pass-table-wrap { overflow-x: auto; }
+.rv-pass-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.rv-pass-table th {
+    text-align: left;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--rv-text-muted);
+    padding: 0.45rem 0.4rem;
+    border-bottom: 1px solid var(--rv-border);
+}
+.rv-pass-table td { padding: 0.55rem 0.4rem; border-bottom: 1px solid #eef2f6; vertical-align: middle; }
+.rv-pass-table .rv-btn { height: 34px; min-height: 34px; padding: 0 0.7rem; }
+
+.rv-plan-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+.rv-plan-tools { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.rv-plan-tool {
+    min-height: var(--rv-control-h);
+    padding: 0 0.75rem;
+    border-radius: 8px;
+    border: 1px solid var(--rv-border);
+    background: #fff;
+    color: var(--rv-text);
+    font-weight: 600;
+    cursor: pointer;
+}
+.rv-plan-tool.is-on { background: var(--rv-primary); border-color: var(--rv-primary); color: #fff; }
+.rv-plan-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.9rem; }
+.rv-plan-actions .rv-btn { height: var(--rv-control-h); min-height: var(--rv-control-h); padding-top: 0; padding-bottom: 0; }
+.rv-plan-stage {
+    display: inline-block;
+    max-width: 100%;
+    padding: 0.85rem;
+    border-radius: 18px;
+    background: #fff;
+    border: 1px solid var(--rv-border);
+}
+.rv-plan-front {
+    height: 26px;
+    margin: 0 12% 0.6rem;
+    border-radius: 0 0 14px 14px;
+    background: linear-gradient(180deg, #c5d4e2, #e8eef4);
+    color: #5b7084;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.rv-plan-row, .rv-plan-preview-row {
+    display: grid;
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 6px;
+}
+#rv-plan-grid { --cols: 4; }
+.rv-plan-cell {
+    width: 72px;
+    height: 52px;
+    border-radius: 8px;
+    border: 1px solid #c9d6e2;
+    background: #fff;
+    color: var(--rv-primary);
+    font-family: 'Outfit', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    cursor: pointer;
+}
+.rv-plan-cell.k-A, .rv-plan-cell.k-E { font-size: 0.62rem; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; }
+.rv-plan-cell.k-A { background: #f4f7fb; color: #7b8ea0; }
+.rv-plan-cell.k-E { background: transparent; border-style: dashed; color: transparent; }
+.rv-plan-cell.k-D, .rv-plan-cell.k-P, .rv-plan-cell.k-B {
+    background: #e8eef4;
+    color: #5b7084;
+    font-size: 0.62rem;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+.rv-plan-cell.k-P { background: #e0f2fe; color: #0369a1; }
+.rv-plan-cell.is-selected { outline: 3px solid var(--rv-primary); }
+.rv-plan-preview {
+    width: auto;
+    min-height: 120px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 8px;
+    border-radius: 10px;
+    background: #f4f7fb;
+}
+.rv-plan-preview-row { gap: 3px; margin-bottom: 3px; }
+.rv-plan-mini {
+    height: 22px;
+    border-radius: 4px;
+    border: 1px solid #d5e0ea;
+    background: #fff;
+    color: var(--rv-primary);
+    font-size: 0.62rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.rv-plan-mini.k-A, .rv-plan-mini.k-E { background: #f4f7fb; border-style: dashed; }
+.rv-plan-mini.k-D, .rv-plan-mini.k-P { background: #e8eef4; color: #5b7084; }
+.rv-plan-card-body { min-height: 92px; }
+.rv-plan-card-body strong {
+    display: block;
+    font-size: 1rem;
+    line-height: 1.3;
+    margin-bottom: 0.25rem;
+}
+.rv-plan-card-body p {
+    margin: 0;
+    color: var(--rv-text-muted);
+    font-size: 0.84rem;
+    line-height: 1.4;
+}
+.rv-plan-card-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.rv-plan-card-actions .rv-btn { width: 100%; height: 38px; min-height: 38px; }
+.rv-page-header .rv-btn-fit {
+    width: auto !important;
+    flex: 0 0 auto;
+    align-self: center;
+    padding-left: 0.85rem;
+    padding-right: 0.85rem;
+    white-space: nowrap;
+}
+.rv-plan-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 1rem;
+    align-items: start;
+}
+.rv-plan-side {
+    position: sticky;
+    top: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 96px);
+    background: #fff;
+    border: 1px solid var(--rv-border);
+    border-radius: 16px;
+    box-shadow: 0 10px 28px rgba(36, 80, 110, 0.07);
+    overflow: hidden;
+}
+.rv-plan-side-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 1rem 1rem 0.85rem;
+    border-bottom: 1px solid #eef2f6;
+}
+.rv-plan-side-head strong {
+    font-family: 'Outfit', sans-serif;
+    font-size: 1rem;
+    color: var(--rv-primary);
+}
+.rv-plan-side-head span { color: var(--rv-text-muted); font-size: 0.78rem; }
+.rv-plan-side .rv-form-control {
+    margin: 0.75rem 0.85rem 0.35rem;
+    width: auto;
+}
+.rv-plan-unit-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    overflow: auto;
+    padding: 0.55rem 0.65rem 0.85rem;
+}
+.rv-plan-unit {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr);
+    column-gap: 0.7rem;
+    row-gap: 0.05rem;
+    align-items: center;
+    margin: 0;
+    padding: 0.55rem 0.65rem;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    cursor: pointer;
+}
+.rv-plan-unit:hover { background: #f7fafc; }
+.rv-plan-unit.is-on { background: #f2f7fb; border-color: #d7e5f0; }
+.rv-plan-unit input { grid-row: 1 / span 2; margin: 0; }
+.rv-plan-unit strong {
+    font-family: 'Outfit', sans-serif;
+    letter-spacing: 0.04em;
+    color: var(--rv-primary);
+}
+.rv-plan-unit span {
+    color: var(--rv-text-muted);
+    font-size: 0.78rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.rv-plan-unit-empty { margin: 0.5rem; color: var(--rv-text-muted); }
+
+.rv-pass-brand { text-align: center; margin: 0.2rem 0 0.85rem; }
+.rv-pass-brand-name {
+    margin: 0;
+    font-family: 'Times New Roman', Times, serif;
+    font-size: 0.95rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #6d542c;
+}
+.rv-pass-brand h1 {
+    margin: 0.2rem 0 0.15rem;
+    font-size: 2rem;
+    letter-spacing: 0.04em;
+    text-align: center;
+}
+.rv-pass-brand .rv-page-subtitle { text-align: center; }
+.rv-pass-brand-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+.rv-pass-brand-actions .rv-btn { width: auto; flex: 0 0 auto; }
+.rv-doc-search { display: flex; gap: 0.4rem; }
+.rv-doc-search .rv-form-control { flex: 1; }
+.rv-doc-search button {
+    width: var(--rv-control-h);
+    height: var(--rv-control-h);
+    border: 1px solid var(--rv-border);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--rv-primary);
+    cursor: pointer;
+}
+.rv-ruc-box {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    border-radius: 12px;
+    background: #f4f7fb;
+    border: 1px dashed #c9d6e2;
+}
+.rv-pass-row { gap: 0.5rem; margin-bottom: 0.5rem; }
+
+@media (max-width: 980px) {
+    .rv-pass-layout,
+    .rv-pass-trip,
+    .rv-pass-layout-form,
+    .rv-plan-workspace { grid-template-columns: 1fr; }
+    .rv-plan-side { position: static; max-height: 420px; }
+    .rv-pass-actions { grid-template-columns: 1fr; }
+}
+/* ============================================================
+   Venta de pasajes — layout guía (boleta/factura + croquis)
+   ============================================================ */
+.rv-pass-sale [hidden] { display: none !important; }
+
+.rv-pass-hero {
+    position: relative;
+    justify-content: space-between;
+    gap: 0.65rem 1rem;
+    padding: 0.85rem 1.25rem;
+}
+.rv-pass-hero h1 {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    font-size: 1.35rem;
+}
+.rv-pass-hero h1 i { opacity: 0.85; font-size: 1.1rem; }
+.rv-pass-hero-sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    font-size: 0.86rem !important;
+    opacity: 0.95;
+}
+.rv-pass-hero-dot { opacity: 0.55; padding: 0 0.1rem; }
+.rv-pass-hero .rv-guide-hero-actions {
+    position: static;
+    transform: none;
+    width: 100%;
+    justify-content: center;
+    gap: 0.5rem;
+}
+.rv-pass-hero-btn {
+    height: 36px;
+    min-height: 36px;
+    padding: 0 0.9rem !important;
+    border-radius: 9px !important;
+    background: rgba(255, 255, 255, 0.12) !important;
+    border: 1px solid rgba(255, 255, 255, 0.32) !important;
+    color: #fff !important;
+    font-size: 0.82rem;
+    font-weight: 600;
+    box-shadow: none !important;
+}
+.rv-pass-hero-btn:hover {
+    background: rgba(255, 255, 255, 0.22) !important;
+    transform: none;
+}
+.rv-pass-hero-btn-strong {
+    background: #fff !important;
+    color: var(--rv-primary) !important;
+    border-color: #fff !important;
+}
+@media (min-width: 1200px) {
+    .rv-pass-hero .rv-guide-hero-text--center { width: 100%; }
+    .rv-pass-hero .rv-guide-hero-actions {
+        position: absolute;
+        right: 1.25rem;
+        top: 50%;
+        transform: translateY(-50%);
+        width: auto;
+        justify-content: flex-end;
+    }
+}
+/* La salida solo lleva el filtro de fecha: cabe a la derecha desde tablet */
+@media (min-width: 992px) {
+    .rv-pass-departures .rv-pass-hero-actions {
+        position: absolute;
+        right: 1.25rem;
+        top: 50%;
+        transform: translateY(-50%);
+        width: auto;
+        justify-content: flex-end;
+    }
+}
+
+/* Grilla principal: formulario amplio a la izquierda, croquis a la derecha */
+.rv-pass-sale-grid {
+    display: grid;
+    grid-template-columns: minmax(400px, 600px) minmax(0, 1fr);
+    gap: 1rem;
+    align-items: stretch;
+    width: 100%;
+    max-width: 1600px;
+    margin: 0 auto;
+}
+.rv-pass-sale-main {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    min-width: 0;
+}
+.rv-pass-sale-side {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Croquis + resumen del viaje lado a lado */
+.rv-pass-side-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    flex: 1;
+}
+.rv-pass-side-grid .rv-pass-croquis-card {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+}
+.rv-pass-side-stack {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+}
+
+/* Resumen del viaje */
+.rv-pass-trip-summary {
+    padding: 0.9rem 0.95rem;
+    background:
+        radial-gradient(circle at 100% 0, rgba(26, 90, 150, 0.08), transparent 42%),
+        #fff;
+}
+.rv-pass-trip-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    padding-bottom: 0.7rem;
+    border-bottom: 1px solid #eef2f6;
+}
+.rv-pass-trip-head-icon {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #0d3b66 0%, #1a5a96 100%);
+    color: #fff;
+    font-size: 0.9rem;
+    box-shadow: 0 6px 14px rgba(13, 59, 102, 0.18);
+}
+.rv-pass-trip-head > div {
+    display: grid;
+    gap: 0.15rem;
+    min-width: 0;
+}
+.rv-pass-trip-kicker {
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--rv-text-muted);
+}
+.rv-pass-trip-route {
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.98rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--rv-primary);
+    overflow-wrap: anywhere;
+}
+.rv-pass-trip-meta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    padding: 0.7rem 0;
+    border-bottom: 1px solid #eef2f6;
+}
+.rv-pass-trip-meta-item {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto;
+    column-gap: 0.4rem;
+    align-items: center;
+    min-width: 0;
+}
+.rv-pass-trip-meta-item i {
+    grid-row: 1 / span 2;
+    width: 26px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: #eef3f8;
+    color: var(--rv-primary);
+    font-size: 0.72rem;
+}
+.rv-pass-trip-meta-item span {
+    font-size: 0.58rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--rv-text-muted);
+}
+.rv-pass-trip-meta-item strong {
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--rv-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.rv-pass-trip-fees {
+    display: grid;
+    gap: 0.55rem;
+    padding-top: 0.7rem;
+}
+.rv-pass-trip-fees-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--rv-text-muted);
+}
+.rv-pass-trip-fees-title i { color: #b8860b; }
+.rv-pass-trip-fees-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.45rem;
+}
+.rv-pass-trip-fees-grid .rv-form-group { margin: 0; min-width: 0; }
+.rv-pass-trip-fees-grid label {
+    font-size: 0.62rem;
+    margin-bottom: 0.18rem;
+}
+.rv-pass-trip-fees-grid .rv-form-control {
+    min-height: 2rem;
+    padding: 0.3rem 0.45rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-align: right;
+}
+.rv-pass-trip-save {
+    width: 100%;
+    height: 34px;
+    min-height: 34px;
+    justify-content: center;
+    font-size: 0.78rem;
+    border-radius: 9px;
+}
+
+/* Liquidaciones por medio de pago */
+.rv-pass-liquidation { padding: 0.9rem 0.95rem; }
+.rv-pass-liquidation-head {
+    align-items: center;
+    padding-bottom: 0.55rem;
+    margin-bottom: 0.4rem;
+    border-bottom: 1px solid #eef2f6;
+}
+.rv-pass-liquidation-total {
+    margin-left: auto;
+    padding: 0.18rem 0.5rem;
+    border-radius: 999px;
+    background: #ecfdf5;
+    border: 1px solid #bbf7d0;
+    color: #15803d;
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.rv-pass-liq-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.72rem;
+}
+.rv-pass-liq-table th {
+    padding: 0.3rem 0.15rem;
+    font-size: 0.58rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--rv-text-muted);
+    border-bottom: 1px solid #eef2f6;
+    text-align: left;
+}
+.rv-pass-liq-table td {
+    padding: 0.42rem 0.15rem;
+    border-bottom: 1px dashed #eef2f6;
+    color: #334155;
+    vertical-align: middle;
+}
+.rv-pass-liq-table .rv-pass-liq-num { text-align: right; white-space: nowrap; }
+.rv-pass-liq-name {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-weight: 600;
+    min-width: 0;
+}
+.rv-pass-liq-name > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.rv-pass-liq-dot {
+    width: 22px;
+    height: 22px;
+    flex: 0 0 22px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 7px;
+    background: #eef3f8;
+    color: var(--rv-primary);
+    font-size: 0.62rem;
+}
+.rv-pass-liq-dot-y { background: #f3e8ff; color: #7e22ce; }
+.rv-pass-liq-dot-t { background: #e0f2fe; color: #0369a1; }
+.rv-pass-liq-dot-r { background: #fef3c7; color: #b45309; }
+.rv-pass-liq-dot-e { background: #ecfdf5; color: #15803d; }
+.rv-pass-liq-table tfoot td {
+    padding-top: 0.5rem;
+    border-bottom: none;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 700;
+    color: var(--rv-primary);
+}
+.rv-pass-liq-table tfoot td:first-child {
+    font-size: 0.66rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--rv-text-muted);
+}
+.rv-pass-liq-empty {
+    margin: 0.4rem 0 0;
+    font-size: 0.72rem;
+    color: var(--rv-text-muted);
+    text-align: center;
+    padding: 0.6rem 0.2rem;
+}
+.rv-pass-sale .rv-pass-card {
+    padding: 0.85rem 1rem;
+}
+.rv-pass-sale .rv-pass-croquis-card {
+    padding: 0.9rem 1rem 1rem;
+}
+.rv-pass-sale .rv-guide-card-head { flex-wrap: wrap; row-gap: 0.35rem; }
+.rv-pass-card-hint {
+    margin-left: auto;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--rv-text-muted);
+}
+
+/* Comprobante: tipo + serie + correlativo en una sola fila */
+.rv-pass-doc-inline {
+    display: grid;
+    grid-template-columns: minmax(168px, 1.15fr) minmax(72px, 0.5fr) minmax(90px, 0.62fr);
+    gap: 0.55rem 0.65rem;
+    align-items: end;
+    width: 100%;
+    max-width: 760px;
+}
+.rv-pass-doc-inline .rv-form-group {
+    margin: 0;
+    min-width: 0;
+}
+.rv-pass-billing {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.25rem;
+    padding: 0.2rem;
+    border: 1px solid var(--rv-border);
+    border-radius: 10px;
+    background: #f8fafc;
+    min-height: 35px;
+    box-sizing: border-box;
+}
+.rv-pass-billing-opt {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-height: 30px;
+    padding: 0 0.5rem;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--rv-text-muted);
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.84rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+}
+.rv-pass-billing-opt i { font-size: 0.8rem; }
+.rv-pass-billing-opt:hover:not(.is-on) {
+    background: #fff;
+    color: var(--rv-primary);
+}
+.rv-pass-billing-opt.is-on {
+    background: linear-gradient(135deg, #0d3b66 0%, #1a5a96 100%);
+    color: #fff;
+    box-shadow: 0 4px 10px rgba(13, 59, 102, 0.18);
+}
+.rv-pass-billing-opt[data-billing="T"].is-on {
+    background: linear-gradient(135deg, #14532d 0%, #15803d 100%);
+    box-shadow: 0 4px 10px rgba(21, 128, 61, 0.2);
+}
+.rv-pass-doc-field .rv-form-control {
+    background: #f1f5f9;
+    color: var(--rv-primary);
+    font-weight: 700;
+    cursor: default;
+}
+
+/* Campos del formulario */
+.rv-pass-doc-row {
+    display: grid;
+    grid-template-columns: minmax(150px, 0.85fr) minmax(0, 1.15fr);
+    gap: 0.55rem 0.7rem;
+    align-items: end;
+    margin-bottom: 0.6rem;
+}
+.rv-pass-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.55rem 0.7rem;
+    align-items: end;
+}
+.rv-pass-span { grid-column: 1 / -1; }
+
+/* Bloque de facturación (solo factura) */
+.rv-pass-billing-card { border-top: 3px solid #1a5a96; }
+.rv-pass-billing-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    gap: 0.55rem 0.7rem;
+    align-items: end;
+}
+.rv-pass-billing-fields .rv-pass-span-2 { grid-column: 1 / -1; }
+
+.rv-pass-sale .rv-pass-actions {
+    grid-template-columns: 1.35fr 1fr 1fr;
+    margin-top: 0.75rem;
+}
+.rv-pass-sale .rv-pass-actions .rv-btn {
+    height: 40px;
+    min-height: 40px;
+}
+.rv-pass-sale #ea-release.is-ready {
+    color: #9a3412;
+    border-color: #fdba74;
+    background: #fff7ed;
+    opacity: 1;
+}
+.rv-pass-journey-banner {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 0.8fr));
+    gap: 0.65rem;
+    margin-bottom: 0.85rem;
+    padding: 0.75rem 0.85rem;
+    border-radius: 12px;
+    background:
+        linear-gradient(135deg, rgba(13, 59, 102, 0.06), transparent 42%),
+        #f7fafc;
+    border: 1px solid #e3ebf3;
+}
+.rv-pass-journey-banner span {
+    display: block;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--rv-text-muted);
+}
+.rv-pass-journey-banner strong {
+    display: block;
+    margin-top: 0.12rem;
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.92rem;
+    line-height: 1.25;
+    color: var(--rv-primary);
+    overflow-wrap: anywhere;
+}
+.rv-pass-charges {
+    display: grid;
+    grid-template-columns: minmax(150px, 1.15fr) minmax(120px, 0.85fr) minmax(120px, 0.85fr) auto;
+    gap: 0.7rem;
+    align-items: end;
+    margin-top: 0.85rem;
+    padding: 0.8rem 0.85rem;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #fbf8f2 0%, #f6f1e6 100%);
+    border: 1px solid #eadfce;
+}
+.rv-pass-charges-copy { align-self: center; min-width: 0; }
+.rv-pass-charges-copy strong {
+    display: block;
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.92rem;
+    color: #0d3b66;
+}
+.rv-pass-charges-copy span {
+    display: block;
+    margin-top: 0.12rem;
+    font-size: 0.74rem;
+    color: #8a7348;
+}
+.rv-pass-charges .rv-form-group { margin: 0; min-width: 0; }
+.rv-pass-charges-save {
+    height: var(--rv-control-h);
+    min-height: var(--rv-control-h);
+    padding-left: 0.9rem;
+    padding-right: 0.9rem;
+    white-space: nowrap;
+}
+.rv-pass-liq-board {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 0.75rem;
+}
+.rv-pass-liq-method {
+    border: 1px solid #e6edf3;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #fff;
+}
+.rv-pass-liq-method-head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.65rem 0.75rem;
+    background: #f8fafc;
+    border-bottom: 1px solid #eef2f6;
+}
+.rv-pass-liq-method-head strong {
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.92rem;
+    color: var(--rv-primary);
+}
+.rv-pass-liq-method-head em {
+    margin-left: auto;
+    font-style: normal;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--rv-text-muted);
+}
+.rv-pass-liq-method .rv-pass-liq-table th,
+.rv-pass-liq-method .rv-pass-liq-table td {
+    text-align: right;
+    padding: 0.45rem 0.75rem;
+}
+.rv-pass-liq-method .rv-pass-liq-table th:first-child,
+.rv-pass-liq-method .rv-pass-liq-table td:first-child { text-align: left; }
+.rv-pass-liq-method .rv-pass-liq-table tfoot td {
+    background: #f8fafc;
+}
+.rv-pass-sale .rv-pass-note { margin-top: 0.55rem; }
+
+/* Barra de asiento */
+.rv-pass-sale .rv-pass-seatbar {
+    margin-bottom: 0.75rem;
+    padding: 0.55rem 0.75rem;
+    background: linear-gradient(180deg, #f4f8fc, #eef4fa);
+}
+.rv-pass-sale .rv-pass-seatbar b { font-size: 1.5rem; }
+.rv-pass-sale .rv-pass-pill { min-height: 30px; font-size: 0.78rem; }
+
+/* Croquis más alto y proporcionado */
+.rv-pass-croquis-head { justify-content: space-between; }
+.rv-pass-croquis-head .rv-pass-stats { margin-left: auto; }
+
+/* Bloque Programación en el aside */
+.rv-pass-programming-card { padding: 0.85rem 1rem; }
+.rv-pass-programming-card .rv-pass-journey-banner {
+    grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 0.8fr));
+    margin-bottom: 0;
+}
+.rv-pass-sale .rv-pass-stats { gap: 0.3rem; }
+.rv-pass-sale .rv-pass-chip {
+    min-height: 24px;
+    padding: 0.1rem 0.5rem;
+    font-size: 0.7rem;
+}
+.rv-pass-sale .rv-pass-cabin {
+    width: 100%;
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 1rem 0.9rem 1.15rem;
+    border-radius: 30px 30px 20px 20px;
+}
+.rv-pass-sale .rv-pass-cabin-coach { max-width: 680px; }
+.rv-pass-sale .rv-pass-cabin-van { max-width: 560px; }
+.rv-pass-sale .rv-pass-windshield {
+    height: 34px;
+    margin: 0 16% 0.85rem;
+    font-size: 0.66rem;
+}
+.rv-pass-sale .rv-pass-row {
+    gap: 0.45rem;
+    margin-bottom: 0.45rem;
+    align-items: stretch;
+}
+.rv-pass-sale .rv-pass-seat,
+.rv-pass-sale .rv-pass-gap {
+    min-height: clamp(64px, 8vh, 100px);
+}
+.rv-pass-sale .rv-pass-seat {
+    font-size: clamp(1.15rem, 2.6vh, 1.7rem);
+    border-radius: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.rv-pass-sale .rv-pass-seat.is-driver,
+.rv-pass-sale .rv-pass-seat.is-door,
+.rv-pass-sale .rv-pass-seat.is-bath {
+    font-size: 0.76rem;
+    line-height: 1.15;
+    padding: 0 0.25rem;
+}
+.rv-pass-sale .rv-pass-legend {
+    margin-top: 0.9rem;
+    padding-top: 0.65rem;
+    border-top: 1px dashed #e2e8f0;
+}
+.rv-pass-sale .rv-guide-card-full {
+    margin: 1rem auto 0;
+    max-width: 1600px;
+}
+
+/* Cobro del viaje como sección independiente en el form */
+.rv-pass-charges-card { padding: 0.85rem 1rem; }
+.rv-pass-charges-card .rv-pass-charges {
+    grid-template-columns: minmax(130px, 1fr) minmax(110px, 0.8fr) minmax(110px, 0.8fr) auto;
+    margin-top: 0.65rem;
+    padding: 0.7rem 0.75rem;
+}
+
+/* Tabla de pasajes emitidos — rediseño */
+.rv-pass-issued-card { padding: 0 0 0.25rem; }
+.rv-pass-issued-card .rv-guide-card-head {
+    padding: 0.85rem 1.1rem 0.75rem;
+    border-bottom: 1px solid #eef2f6;
+    margin-bottom: 0;
+}
+.rv-pass-issued-count {
+    margin-left: auto;
+    padding: 0.18rem 0.6rem;
+    border-radius: 999px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1d4ed8;
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.rv-pass-issued-table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 0.875rem;
+}
+.rv-pass-issued-table thead tr {
+    background: #f8fafc;
+    border-bottom: 2px solid #e8eef5;
+}
+.rv-pass-issued-table thead th {
+    padding: 0.7rem 1rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #64748b;
+    white-space: nowrap;
+}
+.rv-pass-issued-table thead th i {
+    margin-right: 0.3rem;
+    opacity: 0.6;
+    font-size: 0.65rem;
+}
+.rv-pass-issued-table tbody tr {
+    border-bottom: 1px solid #f1f5f9;
+    transition: background 0.12s;
+}
+.rv-pass-issued-table tbody tr:last-child { border-bottom: none; }
+.rv-pass-issued-table tbody tr:hover { background: #f8fafc; }
+.rv-pass-issued-table td {
+    padding: 0.75rem 1rem;
+    vertical-align: middle;
+    color: #334155;
+}
+.rv-pass-issued-code {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.55rem;
+    border-radius: 6px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    font-family: 'Outfit', monospace;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #0f172a;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+}
+.rv-pass-issued-seat {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #0d3b66 0%, #1a5a96 100%);
+    color: #fff;
+    font-family: 'Outfit', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    box-shadow: 0 4px 10px rgba(13, 59, 102, 0.18);
+}
+.rv-pass-issued-pax {
+    font-weight: 600;
+    color: #1e293b;
+    max-width: 200px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.rv-pass-issued-route {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    white-space: nowrap;
+    color: #475569;
+}
+.rv-pass-issued-arrow {
+    color: #94a3b8;
+    font-size: 0.75rem;
+}
+.rv-pass-issued-price {
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #15803d;
+    white-space: nowrap;
+}
+.rv-pass-issued-actions {
+    display: flex;
+    gap: 0.4rem;
+    justify-content: flex-end;
+    white-space: nowrap;
+}
+.rv-pass-issued-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    height: 32px;
+    min-height: 32px;
+    padding: 0 0.7rem;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+.rv-pass-issued-cancel {
+    background: #fff5f5;
+    border: 1px solid #fecaca;
+    color: #dc2626;
+}
+.rv-pass-issued-cancel:hover {
+    background: #fee2e2;
+    border-color: #fca5a5;
+    transform: none;
+}
+.rv-pass-issued-empty-row td { padding: 0; }
+.rv-pass-issued-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 2.5rem 1rem;
+    color: #94a3b8;
+}
+.rv-pass-issued-empty i {
+    font-size: 2rem;
+    opacity: 0.3;
+}
+.rv-pass-issued-empty p {
+    margin: 0;
+    font-size: 0.88rem;
+}
+
+@media (max-width: 1320px) {
+    .rv-pass-sale-grid { grid-template-columns: 1fr; }
+    .rv-pass-side-grid {
+        grid-template-columns: 1fr;
+    }
+    .rv-pass-trip-summary { order: -1; }
+    .rv-pass-trip-info {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.4rem 1rem;
+    }
+}
+@media (max-width: 900px) {
+    .rv-pass-trip-info { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+    .rv-pass-hero { padding: 0.8rem 0.9rem; }
+    .rv-pass-doc-inline,
+    .rv-pass-doc-row,
+    .rv-pass-fields,
+    .rv-pass-billing-fields,
+    .rv-pass-journey-banner,
+    .rv-pass-charges { grid-template-columns: 1fr; }
+    .rv-pass-billing { grid-template-columns: 1fr; }
+    .rv-pass-sale .rv-pass-fees { grid-template-columns: 1fr 1fr; }
+    .rv-pass-sale .rv-pass-fees .rv-btn { grid-column: 1 / -1; }
+    .rv-pass-sale .rv-pass-actions { grid-template-columns: 1fr; }
+    .rv-pass-sale .rv-pass-seat,
+    .rv-pass-sale .rv-pass-gap { min-height: clamp(48px, 8vw, 66px); }
+    .rv-pass-sale .rv-pass-seat { font-size: 1.05rem; }
+}
+
+.rv-pass-departures .rv-pass-date {
+    min-width: 190px;
+}
+.rv-pass-departures .rv-pass-date label {
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    margin-bottom: 0.2rem;
+}
+.rv-pass-departures .rv-pass-date .rv-form-control {
+    min-height: 36px;
+    height: 36px;
+    border: none;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+    font-weight: 700;
+    color: var(--rv-primary);
+}
+.rv-pass-trip-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+    gap: 1rem;
+    align-items: stretch;
+}
+.rv-pass-trip-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1rem 1.05rem;
+    transition: box-shadow 0.18s ease, transform 0.18s ease;
+}
+.rv-pass-trip-card:hover {
+    box-shadow: 0 12px 28px rgba(13, 59, 102, 0.12);
+    transform: translateY(-2px);
+}
+.rv-pass-trip-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding-bottom: 0.55rem;
+    border-bottom: 1px solid #eef2f6;
+}
+.rv-pass-trip-plate {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+}
+.rv-pass-trip-plate i {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    background: #eef3f8;
+    color: var(--rv-primary);
+    font-size: 0.82rem;
+}
+.rv-pass-trip-plate strong {
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.12rem;
+    letter-spacing: 0.04em;
+    color: var(--rv-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.rv-pass-trip-time {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: var(--rv-primary);
+    font-size: 0.78rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.rv-pass-trip-route,
+.rv-pass-trip-driver {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0;
+    color: var(--rv-text-muted);
+    font-size: 0.84rem;
+}
+.rv-pass-trip-route i,
+.rv-pass-trip-driver i { color: #94a3b8; width: 14px; text-align: center; }
+.rv-pass-trip-actions {
+    margin-top: auto;
+    padding-top: 0.65rem;
+}
+.rv-pass-trip-actions .rv-btn {
+    width: 100%;
+    min-height: 38px;
+    height: 38px;
+}
+.rv-pass-trip-note {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: #b45309;
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.ea-manifest-page { width: 100%; }
+.ea-manifest-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.6rem;
+    margin-bottom: 0.9rem;
+}
+.ea-manifest-toolbar .rv-btn { width: auto; }
+.ea-manifest {
+    width: 100%;
+    background: #fff;
+    border: 1px solid var(--rv-border);
+    border-radius: 14px;
+    padding: 1.25rem 1.35rem 1.15rem;
+    box-shadow: 0 10px 28px rgba(18, 32, 51, 0.05);
+}
+.ea-manifest-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 1.5rem;
+    padding-bottom: 0.9rem;
+    border-bottom: 1px solid var(--rv-border);
+}
+.ea-manifest-brand {
+    margin: 0;
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--rv-primary);
+}
+.ea-manifest-meta {
+    margin: 0.2rem 0 0;
+    color: var(--rv-text-muted);
+    font-size: 0.84rem;
+}
+.ea-manifest-meta span { display: block; }
+.ea-manifest-title { text-align: right; }
+.ea-manifest-title h1 {
+    margin: 0;
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.35rem;
+    color: var(--rv-primary);
+}
+.ea-manifest-title p {
+    margin: 0.15rem 0 0;
+    color: var(--rv-text-muted);
+    font-size: 0.84rem;
+}
+.ea-manifest-facts {
+    display: grid;
+    grid-template-columns: 1.1fr 0.7fr 1fr 0.8fr;
+    gap: 0.55rem;
+    margin: 0.95rem 0;
+}
+.ea-manifest-facts > div {
+    min-width: 0;
+    padding: 0.55rem 0.7rem;
+    border-radius: 10px;
+    background: #f7f4ef;
+    border: 1px solid #eadfce;
+}
+.ea-manifest-facts span {
+    display: block;
+    color: var(--rv-text-muted);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+.ea-manifest-facts strong {
+    display: block;
+    margin-top: 0.12rem;
+    color: var(--rv-text);
+    font-size: 0.95rem;
+}
+.ea-manifest-wide,
+.ea-manifest-facts > div:nth-child(6) { grid-column: span 2; }
+.ea-manifest-route { grid-column: 1 / -1; }
+.ea-manifest-table-wrap { width: 100%; overflow-x: auto; }
+.ea-manifest-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+.ea-manifest-table th:nth-child(1),
+.ea-manifest-table td:nth-child(1) { width: 5%; }
+.ea-manifest-table th:nth-child(2),
+.ea-manifest-table td:nth-child(2) { width: 8%; }
+.ea-manifest-table th:nth-child(3),
+.ea-manifest-table td:nth-child(3) { width: 24%; }
+.ea-manifest-table th:nth-child(4),
+.ea-manifest-table td:nth-child(4) { width: 14%; }
+.ea-manifest-table th:nth-child(5),
+.ea-manifest-table td:nth-child(5) { width: 12%; }
+.ea-manifest-table th:nth-child(6),
+.ea-manifest-table td:nth-child(6) { width: 13%; }
+.ea-manifest-table th:nth-child(7),
+.ea-manifest-table td:nth-child(7) { width: 14%; }
+.ea-manifest-table th:nth-child(8),
+.ea-manifest-table td:nth-child(8) { width: 10%; }
+.ea-manifest-table th {
+    padding: 0.55rem 0.45rem;
+    background: var(--rv-primary);
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-align: left;
+}
+.ea-manifest-table td {
+    padding: 0.55rem 0.45rem;
+    border-bottom: 1px solid var(--rv-border);
+    font-size: 0.88rem;
+    overflow-wrap: anywhere;
+}
+.ea-manifest-table tbody tr:nth-child(even) td { background: #f4f7fb; }
+.ea-manifest-table .is-seat { font-weight: 700; color: var(--rv-primary); text-align: center; }
+.ea-manifest-table .is-money,
+.ea-manifest-table th.is-money { text-align: right; }
+.ea-manifest-summary {
+    width: min(360px, 100%);
+    margin: 0.95rem 0 0 auto;
+    border: 1px solid #eadfce;
+    border-radius: 12px;
+    overflow: hidden;
+}
+.ea-manifest-summary div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.5rem 0.8rem;
+    background: #f7f4ef;
+    border-top: 1px solid #eadfce;
+}
+.ea-manifest-summary div:first-child { border-top: 0; }
+.ea-manifest-summary span { color: var(--rv-text-muted); }
+.ea-manifest-summary strong { color: var(--rv-text); }
+.ea-manifest-summary .is-total {
+    background: var(--rv-primary);
+}
+.ea-manifest-summary .is-total span,
+.ea-manifest-summary .is-total strong { color: #fff; font-size: 1rem; }
+@media (max-width: 860px) {
+    .ea-manifest-head,
+    .ea-manifest-facts { display: grid; grid-template-columns: 1fr 1fr; }
+    .ea-manifest-title { text-align: left; }
+    .ea-manifest-wide,
+    .ea-manifest-route { grid-column: 1 / -1; }
+}
+@media print {
+    .rv-header, .rv-mobile-nav, .copyright, .rv-page-actions, .ea-manifest-toolbar { display: none !important; }
+    .ea-manifest { box-shadow: none; border: 0; padding: 0; }
+}

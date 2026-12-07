@@ -1,0 +1,47 @@
+{% extends 'home.html' %}
+{% load static %}
+{% block title %}Croquis de unidades — El Alto{% endblock %}
+{% block body %}
+<link rel="stylesheet" href="{% static 'css/elalto-passenger.css' %}?v=camana7">
+<div class="rv-page">
+    <div class="rv-page-header">
+        <div>
+            <h1><i class="fas fa-th"></i> Croquis de unidades</h1>
+            <p class="rv-page-subtitle">Cada unidad usa un solo plano. Desde aquí se abre, se copia o se crea.</p>
+        </div>
+        <a class="rv-btn rv-btn-primary rv-btn-fit" href="{% url 'comercial:seat_layout_new' %}"><i class="fas fa-plus"></i> Nuevo</a>
+    </div>
+    <div class="rv-plan-board">
+    {% for item in items %}
+    <article class="rv-pass-layout-card">
+        <div class="rv-plan-preview" style="--cols: {{ item.cols }}">
+            {% for row in item.grid %}
+            <div class="rv-plan-preview-row">
+                {% for cell in row %}
+                <span class="rv-plan-mini k-{{ cell.kind }}">{% if cell.kind == 'S' %}{{ cell.label }}{% elif cell.kind == 'D' %}C{% elif cell.kind == 'P' %}P{% endif %}</span>
+                {% endfor %}
+            </div>
+            {% endfor %}
+        </div>
+        <div class="rv-plan-card-body">
+            <strong>{{ item.layout.name }}</strong>
+            <p>{{ item.layout.seat_count }} asientos · {{ item.layout.rows }} filas · {{ item.cols }} columnas</p>
+            <p>
+                {% if item.layout.trucks.all %}
+                    {% for truck in item.layout.trucks.all %}{{ truck.license_plate }}{% if not forloop.last %} · {% endif %}{% endfor %}
+                {% else %}
+                    Sin unidad asignada
+                {% endif %}
+            </p>
+        </div>
+        <div class="rv-plan-card-actions">
+            <a class="rv-btn rv-btn-primary" href="{% url 'comercial:seat_layout_edit' item.layout.id %}">Editar</a>
+            <a class="rv-btn rv-btn-outline" href="{% url 'comercial:seat_layout_new' %}?copia={{ item.layout.id }}">Duplicar</a>
+        </div>
+    </article>
+    {% empty %}
+    <div class="rv-pass-empty">Todavía no hay croquis. Cree el primero y asígnelo al editar la unidad.</div>
+    {% endfor %}
+    </div>
+</div>
+{% endblock %}

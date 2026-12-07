@@ -1,0 +1,208 @@
+{% load static %}
+
+<header class="rv-header d-none d-lg-block">
+
+    <div class="rv-header-inner">
+
+        <a href="{% url 'dashboard' %}" class="logo-link">
+
+            <img src="{% static 'assets/elalto_logo.png' %}?v=camana2" alt="Camaná El Alto"/>
+
+        </a>
+
+
+
+        <ul class="rv-nav">
+
+            <li>
+
+                <a href="#"><i class="fas fa-shipping-fast"></i> Servicios</a>
+
+                <ul class="submenu">
+
+                    <li><a href="{% url 'comercial:new_guide' %}?service_type=E"><i class="fas fa-box"></i> Encomiendas</a></li>
+
+                    <li><a href="{% url 'comercial:passenger_departures' %}"><i class="fas fa-ticket-alt"></i> Emisión de pasajes</a></li>
+
+                    <li><a href="{% url 'comercial:guide_assignment' %}"><i class="fas fa-clipboard-check"></i> Asignación a programación</a></li>
+
+                </ul>
+
+            </li>
+
+            <li>
+
+                <a href="#"><i class="fas fa-route"></i> Operaciones</a>
+
+                <ul class="submenu">
+
+                    <li><a href="{% url 'comercial:programming_list' %}"><i class="fas fa-calendar-alt"></i> Programación de viajes</a></li>
+
+                    <li><a href="{% url 'comercial:route_list' %}"><i class="fas fa-route"></i> Rutas y destinos</a></li>
+
+                    <li><a href="{% url 'comercial:seat_layouts' %}"><i class="fas fa-th"></i> Croquis de unidades</a></li>
+
+                    <li><a href="{% url 'comercial:truck_list' %}"><i class="fas fa-truck"></i> Unidades</a></li>
+
+                    <li><a href="{% url 'comercial:driver_list' %}"><i class="fas fa-id-card"></i> Conductores</a></li>
+
+                </ul>
+
+            </li>
+
+            <li>
+
+                <a href="#"><i class="fas fa-wallet"></i> Finanzas</a>
+
+                <ul class="submenu">
+
+                    <li><a href="{% url 'accounting:get_cash_control_list' %}"><i class="fas fa-cash-register"></i> Caja y movimientos</a></li>
+
+                    {% if can_see_admin %}
+                    <li><a href="{% url 'accounting:cash_movements_report' %}"><i class="fas fa-chart-line"></i> Reporte de movimientos</a></li>
+                    {% endif %}
+
+                </ul>
+
+            </li>
+
+            <li>
+
+                <a href="#"><i class="fas fa-chart-bar"></i> Reportes</a>
+
+                <ul class="submenu">
+
+                    <li><a href="{% url 'comercial:total_commodity_report' %}"><i class="fas fa-layer-group"></i> Reporte total de encomiendas</a></li>
+
+                    <li><a href="{% url 'comercial:report_comodity_grid' %}"><i class="fas fa-file-alt"></i> Reporte de encomiendas</a></li>
+
+                    <li><a href="{% url 'comercial:reception_report' %}"><i class="fas fa-box-open"></i> Recepción de encomiendas</a></li>
+
+                    <li><a href="{% url 'comercial:reparto_report' %}"><i class="fas fa-truck"></i> Reparto de encomiendas</a></li>
+
+                    <li><a href="{% url 'sales:electronic_voucher_report' %}"><i class="fas fa-file-invoice-dollar"></i> Comprobantes electrónicos</a></li>
+
+                </ul>
+
+            </li>
+
+            {% if can_see_admin %}
+
+            <li>
+
+                <a href="#"><i class="fas fa-cog"></i> Gestión</a>
+
+                <ul class="submenu">
+
+                    <li><a href="{% url 'users:user_list' %}"><i class="fas fa-users"></i> Usuarios</a></li>
+
+                    <li><a href="{% url 'users:company_list' %}"><i class="fas fa-industry"></i> Empresas</a></li>
+
+                    <li><a href="{% url 'users:subsidiary_list' %}"><i class="fas fa-building"></i> Sedes y series</a></li>
+
+                    <li><a href="{% url 'sales:unit_list' %}"><i class="fas fa-ruler-combined"></i> Unidades de medida</a></li>
+
+                    <li><a href="{% url 'sales:delivery_destination_list' %}"><i class="fas fa-map-marked-alt"></i> Destinos de reparto</a></li>
+
+                </ul>
+
+            </li>
+
+            {% endif %}
+
+        </ul>
+
+
+
+        <div class="rv-header-actions">
+
+            <div class="rv-header-context">
+
+                <span class="rv-header-company-name" id="rv-header-company">
+
+                    {% if company_rotation %}{{ company_rotation.business_name }}{% else %}El Alto{% endif %}
+
+                </span>
+
+                <span class="rv-header-subsidiary-name" id="rv-header-subsidiary">
+
+                    <i class="fas fa-map-marker-alt"></i>
+
+                    {% if current_subsidiary %}{{ current_subsidiary.name }}{% else %}Sin sede asignada{% endif %}
+
+                </span>
+
+            </div>
+
+
+
+            <div class="rv-user-menu dropdown">
+
+                <a href="#" class="dropdown-toggle rv-user-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+
+                    <span class="rv-user-avatar-sm">{{ user_display_name|slice:":1"|upper }}</span>
+
+                    <span class="rv-user-name">{{ user_display_name|truncatechars:24 }}</span>
+
+                    <i class="fas fa-chevron-down rv-user-chevron"></i>
+
+                </a>
+
+                <div class="dropdown-menu dropdown-menu-right rv-user-dropdown">
+
+                    <div class="rv-user-dropdown-head">
+
+                        <strong>{{ user_display_name }}</strong>
+
+                        {% if user_role_display %}<span>{{ user_role_display }}</span>{% endif %}
+
+                    </div>
+
+
+
+                    {% if can_see_admin %}
+
+                    {% if all_subsidiaries %}
+
+                    <h6 class="dropdown-header">Cambiar sede</h6>
+
+                    {% for s in all_subsidiaries %}
+
+                    <a class="dropdown-item switch-subsidiary-item{% if current_subsidiary and current_subsidiary.id == s.id %} active{% endif %}"
+
+                       href="#"
+
+                       data-subsidiary-id="{{ s.id }}">
+
+                        <span><i class="fas fa-building"></i> {{ s.name }}</span>
+
+                        {% if current_subsidiary and current_subsidiary.id == s.id %}
+
+                            <i class="fas fa-check text-success"></i>
+
+                        {% endif %}
+
+                    </a>
+
+                    {% endfor %}
+
+                    {% endif %}
+
+                    <div class="dropdown-divider"></div>
+
+                    {% endif %}
+
+
+
+                    <a class="dropdown-item" href="{% url 'logout' %}"><i class="fas fa-sign-out-alt"></i> Cerrar sesión</a>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</header>
+

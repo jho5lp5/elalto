@@ -1,0 +1,4246 @@
+/* El Alto - Transporte de Carga */
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Outfit:wght@400;500;600;700&display=swap');
+
+:root {
+    --El Alto-primary: #0d3b66;
+    --El Alto-primary-light: #1a5a96;
+    --El Alto-accent: #f4a261;
+    --El Alto-accent-dark: #e76f51;
+    --El Alto-bg: #f0f4f8;
+    --El Alto-surface: #ffffff;
+    --El Alto-text: #1a2332;
+    --El Alto-text-muted: #5c6b7a;
+    --El Alto-border: #dde4ec;
+    --El Alto-success: #2a9d8f;
+    --El Alto-shadow: 0 4px 24px rgba(13, 59, 102, 0.08);
+    --El Alto-radius: 12px;
+}
+
+body.El Alto-body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--El Alto-bg);
+    color: var(--El Alto-text);
+    opacity: 1 !important;
+    visibility: visible !important;
+}
+
+/* ---- LOGIN ---- */
+.El Alto-login-body {
+    margin: 0;
+    min-height: 100vh;
+}
+
+.El Alto-login-page {
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 520px);
+    background: #f4f7fb;
+}
+
+.El Alto-login-page,
+.El Alto-login-page * {
+    box-sizing: border-box;
+}
+
+.El Alto-login-brand {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(2rem, 5vw, 4rem);
+    color: #fff;
+    background:
+        linear-gradient(145deg, rgba(13, 59, 102, 0.94) 0%, rgba(26, 90, 150, 0.9) 48%, rgba(38, 70, 83, 0.95) 100%),
+        url("data:image/svg+xml,%3Csvg width='80' height='80' viewBox='0 0 80 80' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.04'%3E%3Cpath d='M50 50H30V30h20v20zm-30 0H0V30h20v20zm60 0H50V30h20v20zM50 0H30v20h20V0z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    overflow: hidden;
+}
+
+.El Alto-login-brand::after {
+    content: '';
+    position: absolute;
+    width: 420px;
+    height: 420px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(244, 162, 97, 0.18) 0%, transparent 68%);
+    right: -120px;
+    bottom: -120px;
+    pointer-events: none;
+}
+
+.El Alto-login-brand-inner {
+    position: relative;
+    z-index: 1;
+    max-width: 520px;
+}
+
+.El Alto-login-brand-logo-wrap {
+    width: 88px;
+    height: 88px;
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+}
+
+.El Alto-login-brand-logo {
+    width: 62px;
+    height: auto;
+    filter: brightness(0) invert(1);
+}
+
+.El Alto-login-brand-eyebrow {
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    opacity: 0.82;
+    margin-bottom: 0.75rem;
+}
+
+.El Alto-login-brand h1 {
+    font-family: 'Outfit', sans-serif;
+    font-size: clamp(1.85rem, 3vw, 2.65rem);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    margin: 0 0 1rem;
+}
+
+.El Alto-login-brand-lead {
+    font-size: 1.05rem;
+    line-height: 1.65;
+    opacity: 0.9;
+    margin: 0 0 1.75rem;
+}
+
+.El Alto-login-features {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.85rem;
+}
+
+.El Alto-login-features li {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.95rem;
+    padding: 0.7rem 0.9rem;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.El Alto-login-features i {
+    width: 1.25rem;
+    text-align: center;
+    color: var(--El Alto-accent);
+}
+
+.El Alto-login-main {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(1.5rem, 4vw, 3rem);
+    min-width: 0;
+}
+
+.El Alto-login-panel {
+    width: 100%;
+    max-width: 420px;
+    min-width: 0;
+    background: var(--El Alto-surface);
+    border: 1px solid var(--El Alto-border);
+    border-radius: 20px;
+    box-shadow: 0 20px 50px rgba(13, 59, 102, 0.1);
+    padding: clamp(1.75rem, 4vw, 2.5rem);
+}
+
+.El Alto-login-panel-head {
+    margin-bottom: 1.75rem;
+}
+
+.El Alto-login-panel-logo {
+    display: block;
+    max-width: 140px;
+    margin: 0 auto 1.25rem;
+}
+
+.El Alto-login-panel h2 {
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.65rem;
+    font-weight: 700;
+    color: var(--El Alto-primary);
+    margin: 0 0 0.35rem;
+}
+
+.El Alto-login-subtitle {
+    color: var(--El Alto-text-muted);
+    margin: 0;
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+
+.El Alto-login-form {
+    display: grid;
+    gap: 1.1rem;
+    width: 100%;
+    min-width: 0;
+}
+
+.El Alto-login-field {
+    width: 100%;
+    min-width: 0;
+}
+
+.El Alto-login-field label {
+    display: block;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--El Alto-text-muted);
+    margin-bottom: 0.45rem;
+}
+
+.El Alto-login-input-wrap {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+}
+
+.El Alto-login-input-icon {
+    position: absolute;
+    left: 0.95rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    font-size: 0.9rem;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.El Alto-login-input-wrap .El Alto-input {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding-left: 2.65rem;
+    min-height: 48px;
+    border-radius: 12px;
+    background: #f8fafc;
+}
+
+.El Alto-login-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    padding: 0.85rem 1rem;
+    border-radius: 12px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #b91c1c;
+    font-size: 0.9rem;
+}
+
+.El Alto-login-alert i {
+    margin-top: 0.1rem;
+}
+
+.El Alto-login-submit {
+    width: 100%;
+    min-height: 50px;
+    margin-top: 0.35rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+    padding: 0.85rem 1rem;
+    background: linear-gradient(135deg, var(--El Alto-primary) 0%, var(--El Alto-primary-light) 100%);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.El Alto-login-submit:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 10px 24px rgba(13, 59, 102, 0.28);
+}
+
+.El Alto-login-footer {
+    margin-top: 1.75rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--El Alto-border);
+    text-align: center;
+}
+
+.El Alto-login-footer p {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--El Alto-text-muted);
+}
+
+.El Alto-login-footer a {
+    color: var(--El Alto-primary);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.El Alto-login-footer a:hover {
+    text-decoration: underline;
+}
+
+.El Alto-input-group {
+    margin-bottom: 1.25rem;
+}
+
+.El Alto-input-group label {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--El Alto-text-muted);
+    margin-bottom: 0.4rem;
+}
+
+.El Alto-input {
+    width: 100%;
+    padding: 0.75rem 1rem;
+    border: 1.5px solid var(--El Alto-border);
+    border-radius: 8px;
+    font-size: 1rem;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    background: #fafbfc;
+}
+
+.El Alto-input:focus {
+    outline: none;
+    border-color: var(--El Alto-primary);
+    box-shadow: 0 0 0 3px rgba(13, 59, 102, 0.12);
+    background: #fff;
+}
+
+.El Alto-btn-primary {
+    width: 100%;
+    padding: 0.85rem;
+    background: linear-gradient(135deg, var(--El Alto-primary) 0%, var(--El Alto-primary-light) 100%);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+    margin-top: 0.5rem;
+}
+
+.El Alto-btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(13, 59, 102, 0.3);
+}
+
+.El Alto-alert {
+    padding: 0.75rem 1rem;
+    border-radius: 8px;
+    background: #fef3f2;
+    color: #b42318;
+    font-size: 0.9rem;
+    margin-bottom: 1rem;
+    border: 1px solid #fecdca;
+}
+
+@media (max-width: 991px) {
+    .El Alto-login-page {
+        grid-template-columns: 1fr;
+    }
+
+    .El Alto-login-brand {
+        display: none;
+    }
+
+    .El Alto-login-main {
+        min-height: 100vh;
+        background:
+            linear-gradient(160deg, rgba(13, 59, 102, 0.06) 0%, rgba(244, 247, 251, 1) 42%),
+            #f4f7fb;
+    }
+
+    .El Alto-login-panel {
+        box-shadow: 0 12px 36px rgba(13, 59, 102, 0.08);
+    }
+}
+
+/* ---- HEADER / NAV ---- */
+.El Alto-header {
+    background: linear-gradient(90deg, var(--El Alto-primary) 0%, var(--El Alto-primary-light) 100%);
+    box-shadow: var(--El Alto-shadow);
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+}
+
+.El Alto-header-inner {
+    display: flex;
+    align-items: center;
+    padding: 0.5rem clamp(0.75rem, 2vw, 1.5rem);
+    gap: 1rem;
+    width: 100%;
+    max-width: 100%;
+}
+
+.El Alto-header .logo-link img {
+    height: 42px;
+    width: auto;
+}
+
+.El Alto-nav {
+    display: flex;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    gap: 0.15rem;
+    flex: 1;
+    flex-wrap: wrap;
+}
+
+.El Alto-nav > li {
+    position: relative;
+}
+
+.El Alto-nav > li::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    height: 0.4rem;
+    display: none;
+}
+
+.El Alto-nav > li.submenu-open::after {
+    display: block;
+}
+
+.El Alto-nav > li > a {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.65rem 1rem;
+    color: rgba(255,255,255,0.9);
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 500;
+    border-radius: 8px;
+    transition: background 0.2s;
+}
+
+.El Alto-nav > li > a:hover,
+.El Alto-nav > li:hover > a {
+    background: rgba(255,255,255,0.12);
+    color: #fff;
+}
+
+.El Alto-nav .submenu {
+    display: none;
+    position: absolute;
+    top: calc(100% + 0.15rem);
+    left: 0;
+    min-width: 260px;
+    background: var(--El Alto-surface);
+    border-radius: var(--El Alto-radius);
+    box-shadow: 0 12px 40px rgba(0,0,0,0.15);
+    padding: 0.5rem;
+    list-style: none;
+    margin: 0;
+    z-index: 1001;
+    border: 1px solid var(--El Alto-border);
+}
+
+.El Alto-nav > li.submenu-open .submenu,
+.El Alto-nav > li.is-current-section .submenu {
+    display: block;
+}
+
+.El Alto-nav > li.is-current-section > a {
+    background: rgba(255,255,255,0.12);
+    color: #fff;
+}
+
+.El Alto-nav .submenu a {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 1rem;
+    color: var(--El Alto-text);
+    text-decoration: none;
+    font-size: 0.875rem;
+    border-radius: 6px;
+    transition: background 0.15s, color 0.15s;
+}
+
+.El Alto-nav .submenu a:hover,
+.El Alto-nav .submenu a.active {
+    background: var(--El Alto-bg);
+    color: var(--El Alto-primary);
+    font-weight: 600;
+}
+
+.El Alto-nav .submenu a.active {
+    background: #e8f0fe;
+    box-shadow: inset 3px 0 0 var(--El Alto-primary);
+}
+
+.El Alto-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    margin-left: auto;
+    flex-shrink: 0;
+}
+
+.El Alto-header-context {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.15rem;
+    max-width: min(360px, 28vw);
+    padding: 0.35rem 0.85rem;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+}
+
+.El Alto-header-company-name {
+    color: #fff;
+    font-size: 0.82rem;
+    font-weight: 600;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+
+.El Alto-header-subsidiary-name {
+    color: rgba(255, 255, 255, 0.88);
+    font-size: 0.74rem;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+
+.El Alto-header-subsidiary-name i {
+    font-size: 0.68rem;
+    opacity: 0.85;
+}
+
+.El Alto-company-badge {
+    color: rgba(255,255,255,0.95);
+    font-size: 0.85rem;
+    font-weight: 500;
+    padding: 0.4rem 0.75rem;
+    background: rgba(255,255,255,0.1);
+    border-radius: 6px;
+}
+
+.El Alto-user-menu {
+    display: flex;
+    align-items: center;
+    color: #fff;
+    font-size: 0.85rem;
+}
+
+.El Alto-user-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.35rem 0.55rem 0.35rem 0.35rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    transition: background 0.2s;
+}
+
+.El Alto-user-toggle:hover {
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    text-decoration: none;
+}
+
+.El Alto-user-avatar-sm {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.22);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.82rem;
+}
+
+.El Alto-user-name {
+    max-width: 140px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.El Alto-user-chevron {
+    font-size: 0.65rem;
+    opacity: 0.8;
+}
+
+.El Alto-user-dropdown {
+    min-width: 280px;
+    border: 1px solid var(--El Alto-border);
+    box-shadow: 0 16px 40px rgba(15, 23, 42, 0.14);
+    padding-top: 0;
+    overflow: hidden;
+}
+
+.El Alto-user-dropdown-head {
+    padding: 0.85rem 1rem;
+    background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
+    border-bottom: 1px solid var(--El Alto-border);
+}
+
+.El Alto-user-dropdown-head strong {
+    display: block;
+    color: var(--El Alto-primary);
+    font-size: 0.92rem;
+}
+
+.El Alto-user-dropdown-head span {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--El Alto-text-muted);
+    margin-top: 0.15rem;
+}
+
+.El Alto-user-dropdown .dropdown-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: 0.84rem;
+}
+
+.El Alto-user-dropdown .dropdown-item span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.El Alto-user-dropdown .dropdown-item.active {
+    background: #eef2ff;
+    color: var(--El Alto-primary);
+    font-weight: 600;
+}
+
+.El Alto-user-menu a {
+    color: rgba(255,255,255,0.9);
+    text-decoration: none;
+}
+
+/* Mobile nav */
+.El Alto-mobile-toggle {
+    display: none;
+    background: none;
+    border: none;
+    color: #fff;
+    font-size: 1.5rem;
+    cursor: pointer;
+    padding: 0.5rem;
+}
+
+.El Alto-mobile-nav {
+    display: none;
+    background: var(--El Alto-primary);
+    padding: 1rem;
+    border-top: 1px solid rgba(255,255,255,0.1);
+}
+
+.El Alto-mobile-nav.open { display: block; }
+
+.El Alto-mobile-nav a {
+    display: block;
+    padding: 0.75rem 1rem;
+    color: #fff;
+    text-decoration: none;
+    border-radius: 6px;
+}
+
+.El Alto-mobile-nav a:hover,
+.El Alto-mobile-nav a.active {
+    background: rgba(255,255,255,0.12);
+    font-weight: 600;
+}
+
+.El Alto-mobile-nav .nav-section {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: rgba(255,255,255,0.5);
+    padding: 1rem 1rem 0.25rem;
+}
+
+@media (max-width: 991px) {
+    .El Alto-nav { display: none; }
+    .El Alto-mobile-toggle { display: block; }
+    .El Alto-header-context { display: none; }
+}
+
+.El Alto-mobile-nav-header {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding-bottom: 0.75rem;
+    margin-bottom: 0.5rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.El Alto-mobile-context-company {
+    font-size: 0.78rem;
+    color: rgba(255, 255, 255, 0.92);
+    line-height: 1.3;
+}
+
+.El Alto-mobile-context-subsidiary {
+    font-size: 0.72rem;
+    color: rgba(255, 255, 255, 0.72);
+}
+
+.El Alto-mobile-nav a.switch-subsidiary-item.active {
+    background: rgba(255, 255, 255, 0.18);
+    font-weight: 600;
+}
+
+/* ---- LAYOUT PANTALLA COMPLETA ---- */
+.El Alto-page-content,
+.page-content--bgf7 {
+    width: 100%;
+    min-height: calc(100vh - 56px);
+    background: var(--El Alto-bg) !important;
+}
+
+.page-wrapper {
+    width: 100%;
+    min-height: 100vh;
+}
+
+/* ---- DASHBOARD ---- */
+.El Alto-dashboard {
+    padding: clamp(1rem, 2vw, 2rem) clamp(1rem, 3vw, 2.5rem);
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    box-sizing: border-box;
+}
+
+.El Alto-dashboard-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    margin-bottom: 2.25rem;
+    padding: clamp(1.5rem, 3vw, 2.5rem) clamp(1rem, 2vw, 1.5rem);
+    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 55%, #f1f5f9 100%);
+    border: 1px solid var(--El Alto-border);
+    border-radius: 18px;
+    box-shadow: 0 10px 30px rgba(13, 59, 102, 0.06);
+}
+
+.El Alto-dashboard-hero-logo-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: min(100%, 320px);
+    margin-bottom: 1.25rem;
+    padding: 0.5rem;
+}
+
+.El Alto-dashboard-hero-logo {
+    width: min(280px, 72vw);
+    max-height: 120px;
+    height: auto;
+    object-fit: contain;
+    filter: drop-shadow(0 8px 18px rgba(13, 59, 102, 0.12));
+}
+
+.El Alto-dashboard-hero-text {
+    max-width: 640px;
+}
+
+.El Alto-dashboard-hero-greeting {
+    margin: 0 0 0.2rem;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.El Alto-dashboard-hero-name {
+    margin: 0 0 0.65rem;
+    font-family: 'Outfit', sans-serif;
+    font-size: clamp(1.75rem, 4vw, 2.35rem);
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--El Alto-primary);
+}
+
+.El Alto-dashboard-hero-meta {
+    margin: 0;
+    font-size: 0.95rem;
+    color: var(--El Alto-text-muted);
+    line-height: 1.5;
+}
+
+.El Alto-dashboard-hero-company {
+    display: block;
+    margin-top: 0.35rem;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: #475569;
+}
+
+.El Alto-dashboard-hero-tagline {
+    margin: 0.85rem 0 0;
+    font-size: 0.92rem;
+    color: #64748b;
+    font-weight: 500;
+}
+
+.El Alto-dashboard-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 0.85rem;
+    margin-bottom: 1.75rem;
+}
+
+.El Alto-dashboard-kpi {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 1rem 1.1rem;
+    background: #fff;
+    border: 1px solid var(--El Alto-border);
+    border-radius: 14px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+
+.El Alto-dashboard-kpi-main {
+    grid-column: span 1;
+    border-left: 4px solid var(--El Alto-primary);
+}
+
+.El Alto-dashboard-kpi-e { border-left: 4px solid #3b82f6; }
+.El Alto-dashboard-kpi-m { border-left: 4px solid #8b5cf6; }
+.El Alto-dashboard-kpi-d { border-left: 4px solid #10b981; }
+.El Alto-dashboard-kpi-c { border-left: 4px solid #f97316; }
+
+.El Alto-dashboard-kpi-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f1f5f9;
+    color: var(--El Alto-primary);
+    flex-shrink: 0;
+}
+
+.El Alto-dashboard-kpi-label {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+    margin-bottom: 0.15rem;
+}
+
+.El Alto-dashboard-kpi-value {
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.55rem;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1;
+}
+
+.El Alto-dashboard-panel {
+    background: #fff;
+    border: 1px solid var(--El Alto-border);
+    border-radius: 16px;
+    padding: 1.35rem 1.4rem 1.5rem;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+}
+
+.El Alto-dashboard-panel-head h2 {
+    margin: 0 0 0.25rem;
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--El Alto-primary);
+}
+
+.El Alto-dashboard-panel-head p {
+    margin: 0 0 1.15rem;
+    font-size: 0.88rem;
+    color: #64748b;
+}
+
+.El Alto-dashboard-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 0.85rem;
+}
+
+.El Alto-dashboard-action {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 1.1rem 1.15rem;
+    border-radius: 14px;
+    border: 1px solid #e2e8f0;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+    text-decoration: none !important;
+    color: inherit;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.El Alto-dashboard-action:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+    border-color: #cbd5e1;
+    text-decoration: none;
+    color: inherit;
+}
+
+.El Alto-dashboard-action-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    margin-bottom: 0.15rem;
+}
+
+.El Alto-dashboard-action-e .El Alto-dashboard-action-icon { background: #dbeafe; color: #1d4ed8; }
+.El Alto-dashboard-action-m .El Alto-dashboard-action-icon { background: #ede9fe; color: #6d28d9; }
+.El Alto-dashboard-action-d .El Alto-dashboard-action-icon { background: #d1fae5; color: #047857; }
+.El Alto-dashboard-action-c .El Alto-dashboard-action-icon { background: #ffedd5; color: #c2410c; }
+.El Alto-dashboard-action-p .El Alto-dashboard-action-icon { background: #e2e8f0; color: #475569; }
+.El Alto-dashboard-action-r .El Alto-dashboard-action-icon { background: #e0f2fe; color: #0369a1; }
+
+.El Alto-dashboard-action-title {
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.98rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.El Alto-dashboard-action-desc {
+    font-size: 0.8rem;
+    color: #64748b;
+    line-height: 1.35;
+}
+
+.El Alto-dashboard-info {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 0.85rem;
+}
+
+.El Alto-dashboard-info-card {
+    display: flex;
+    gap: 0.85rem;
+    align-items: flex-start;
+    padding: 1rem 1.1rem;
+    background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+}
+
+.El Alto-dashboard-info-card > i {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--El Alto-primary);
+    color: #fff;
+    flex-shrink: 0;
+    font-size: 0.95rem;
+}
+
+.El Alto-dashboard-info-card h3 {
+    margin: 0 0 0.3rem;
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--El Alto-primary);
+}
+
+.El Alto-dashboard-info-card p {
+    margin: 0;
+    font-size: 0.82rem;
+    color: #64748b;
+    line-height: 1.45;
+}
+
+@media (max-width: 768px) {
+    .El Alto-dashboard-kpi-main {
+        grid-column: auto;
+    }
+}
+
+.El Alto-page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.El Alto-welcome {
+    margin-bottom: 2rem;
+}
+
+.El Alto-welcome h1 {
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.75rem;
+    font-weight: 600;
+    color: var(--El Alto-primary);
+}
+
+.El Alto-welcome h1 span {
+    color: var(--El Alto-accent-dark);
+}
+
+.El Alto-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1.25rem;
+    margin-bottom: 2rem;
+}
+
+.El Alto-stat-card {
+    background: var(--El Alto-surface);
+    border-radius: var(--El Alto-radius);
+    padding: 1.25rem;
+    box-shadow: var(--El Alto-shadow);
+    border-left: 4px solid var(--El Alto-primary);
+}
+
+.El Alto-stat-card.accent { border-left-color: var(--El Alto-accent); }
+.El Alto-stat-card.success { border-left-color: var(--El Alto-success); }
+
+.El Alto-stat-card .label {
+    font-size: 0.8rem;
+    color: var(--El Alto-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.El Alto-stat-card .value {
+    font-family: 'Outfit', sans-serif;
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--El Alto-primary);
+}
+
+.El Alto-card {
+    background: var(--El Alto-surface);
+    border-radius: var(--El Alto-radius);
+    box-shadow: var(--El Alto-shadow);
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+}
+
+.El Alto-card-header {
+    padding: 1rem 1.5rem;
+    background: linear-gradient(90deg, var(--El Alto-primary) 0%, var(--El Alto-primary-light) 100%);
+    color: #fff;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 600;
+    font-size: 1rem;
+}
+
+.El Alto-card-body { padding: 1.5rem; }
+
+.El Alto-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+}
+
+.El Alto-table th {
+    background: var(--El Alto-bg);
+    padding: 0.75rem 1rem;
+    text-align: left;
+    font-weight: 600;
+    color: var(--El Alto-text-muted);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.El Alto-table td {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--El Alto-border);
+}
+
+.El Alto-table tr:hover td {
+    background: #f8fafc;
+}
+
+/* ---- SERVICE EMISSION ---- */
+.El Alto-service-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+}
+
+.El Alto-service-tab {
+    background: var(--El Alto-surface);
+    border: 2px solid var(--El Alto-border);
+    border-radius: var(--El Alto-radius);
+    padding: 1rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.El Alto-service-tab:hover {
+    border-color: var(--El Alto-primary-light);
+}
+
+.El Alto-service-tab.active {
+    border-color: var(--El Alto-primary);
+    background: linear-gradient(135deg, rgba(13,59,102,0.05) 0%, rgba(26,90,150,0.08) 100%);
+    box-shadow: var(--El Alto-shadow);
+}
+
+.El Alto-service-tab i {
+    font-size: 1.5rem;
+    color: var(--El Alto-primary);
+    display: block;
+    margin-bottom: 0.5rem;
+}
+
+.El Alto-service-tab span {
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--El Alto-text);
+}
+
+.El Alto-form-section {
+    background: var(--El Alto-surface);
+    border-radius: var(--El Alto-radius);
+    padding: 1.5rem;
+    margin-bottom: 1rem;
+    box-shadow: var(--El Alto-shadow);
+}
+
+.El Alto-form-section h5 {
+    font-family: 'Outfit', sans-serif;
+    color: var(--El Alto-primary);
+    margin-bottom: 1rem;
+    font-size: 1rem;
+    font-weight: 600;
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid var(--El Alto-border);
+}
+
+@media (max-width: 768px) {
+    .El Alto-service-tabs {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+/* ---- EXPENSE MODULE ---- */
+.El Alto-expense-toolbar {
+    background: var(--El Alto-surface);
+    border-radius: var(--El Alto-radius);
+    padding: 1.25rem;
+    box-shadow: var(--El Alto-shadow);
+    margin-bottom: 1.5rem;
+}
+
+.El Alto-btn {
+    padding: 0.5rem 1.25rem;
+    border-radius: 8px;
+    font-weight: 500;
+    font-size: 0.9rem;
+    border: none;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.El Alto-btn-search {
+    background: var(--El Alto-primary);
+    color: #fff;
+}
+
+.El Alto-btn-success {
+    background: var(--El Alto-success);
+    color: #fff;
+}
+
+button.El Alto-btn-success,
+button.El Alto-btn-search,
+button.El Alto-btn-primary {
+    color: #fff;
+}
+
+button.El Alto-btn-success {
+    background: var(--El Alto-success);
+}
+
+button.El Alto-btn-search {
+    background: var(--El Alto-primary);
+}
+
+.El Alto-btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+}
+
+.page-content--bgf7 {
+    background: var(--El Alto-bg) !important;
+}
+
+/* ---- FORMULARIOS ---- */
+.El Alto-form-control {
+    width: 100%;
+    padding: 0.65rem 0.85rem;
+    border: 1.5px solid var(--El Alto-border);
+    border-radius: 8px;
+    font-size: 0.95rem;
+    background: #fff;
+    box-sizing: border-box;
+}
+
+.El Alto-form-control:focus {
+    outline: none;
+    border-color: var(--El Alto-primary);
+    box-shadow: 0 0 0 3px rgba(13, 59, 102, 0.1);
+}
+
+.El Alto-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1rem;
+}
+
+.El Alto-form-grid .col-span-full { grid-column: 1 / -1; }
+
+.El Alto-form-group label {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--El Alto-text-muted);
+    margin-bottom: 0.35rem;
+}
+
+/* ---- TABLAS RESPONSIVE ---- */
+.El Alto-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+}
+
+.El Alto-table {
+    min-width: 600px;
+}
+
+/* ---- BADGES Y BOTONES ---- */
+.El Alto-badge {
+    display: inline-block;
+    padding: 0.2rem 0.6rem;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.El Alto-badge-success { background: #d1fae5; color: #065f46; }
+.El Alto-badge-muted { background: #e2e8f0; color: #64748b; }
+
+.El Alto-btn-sm { padding: 0.3rem 0.75rem; font-size: 0.8rem; }
+.El Alto-btn-outline { background: transparent; border: 1px solid var(--El Alto-border); color: var(--El Alto-text); }
+
+.El Alto-alert-box {
+    background: #fff8e6;
+    border: 1px solid #fcd34d;
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    color: #92400e;
+}
+
+/* ---- MOBILE MEJORADO ---- */
+.El Alto-header .logo-link img {
+    height: clamp(32px, 5vw, 42px);
+    width: auto;
+}
+
+.El Alto-mobile-nav-header {
+    padding: 0.75rem 1rem 1rem;
+    border-bottom: 1px solid rgba(255,255,255,0.15);
+    margin-bottom: 0.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    color: #fff;
+    font-weight: 600;
+}
+
+.El Alto-mobile-nav.open {
+    display: block;
+    max-height: calc(100vh - 56px);
+    overflow-y: auto;
+}
+
+@media (max-width: 991px) {
+    .El Alto-header-inner {
+        justify-content: space-between;
+    }
+
+    .El Alto-stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .El Alto-page-header {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .El Alto-page-header .El Alto-btn {
+        width: 100%;
+        text-align: center;
+    }
+}
+
+@media (max-width: 576px) {
+    .El Alto-stats-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .El Alto-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .El Alto-welcome h1 {
+        font-size: 1.35rem;
+    }
+
+    .El Alto-nav > li > a {
+        padding: 0.5rem 0.65rem;
+        font-size: 0.8rem;
+    }
+
+    .El Alto-card-body {
+        padding: 1rem;
+    }
+
+    .El Alto-dashboard {
+        padding: 1rem;
+    }
+}
+
+@media (min-width: 1400px) {
+    .El Alto-stats-grid {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
+
+/* ---- MÓDULO OPERACIONES ---- */
+.El Alto-page { padding: 1.25rem 1.5rem 2rem; width: 100%; }
+.El Alto-page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+.El Alto-page-header h1 { font-family: 'Outfit', sans-serif; font-size: 1.5rem; font-weight: 700; color: var(--El Alto-primary); margin: 0 0 0.25rem; }
+.El Alto-page-header h1 i { margin-right: 0.5rem; opacity: 0.85; }
+.El Alto-page-subtitle { color: var(--El Alto-text-muted); margin: 0; font-size: 0.95rem; }
+.El Alto-page-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.El Alto-ops-layout { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 1.25rem; align-items: start; }
+.El Alto-ops-form-panel { position: sticky; top: 1rem; }
+.El Alto-filter-bar { margin-bottom: 0.5rem; }
+.El Alto-form-grid-4 { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.El Alto-form-group-full { grid-column: 1 / -1; }
+.El Alto-form-group-action { display: flex; flex-direction: column; justify-content: flex-end; }
+.El Alto-form-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.El Alto-form-group-checkbox { display: flex; align-items: center; }
+.El Alto-checkbox-label { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; font-weight: 500; }
+.El Alto-btn-icon { background: transparent; border: 1px solid var(--El Alto-border); border-radius: 8px; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; color: var(--El Alto-primary); cursor: pointer; transition: all 0.15s; }
+.El Alto-btn-icon:hover { background: var(--El Alto-primary); color: #fff; border-color: var(--El Alto-primary); }
+.El Alto-plate { font-family: 'Outfit', monospace; letter-spacing: 0.05em; color: var(--El Alto-primary); }
+.El Alto-badge-service { background: #dbeafe; color: #1e40af; }
+.El Alto-badge-route { background: #e0f2fe; color: #0369a1; }
+.El Alto-badge-danger { background: #fee2e2; color: #991b1b; }
+.El Alto-row-selected { background: #eff6ff !important; }
+.El Alto-modal .modal-header { background: var(--El Alto-primary); color: #fff; border: none; }
+.El Alto-modal .modal-header .modal-title,
+.El Alto-modal .modal-header .El Alto-modal-subtitle { color: #fff; }
+.El Alto-modal .modal-header .close { color: #fff; opacity: 0.85; text-shadow: none; }
+.El Alto-modal .modal-header .close:hover { color: #fff; opacity: 1; }
+.El Alto-routes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 1.25rem; }
+.El Alto-route-card { background: var(--El Alto-surface); border-radius: var(--El Alto-radius); box-shadow: var(--El Alto-shadow); overflow: hidden; border: 1px solid var(--El Alto-border); }
+.El Alto-route-card-header { display: flex; justify-content: space-between; align-items: flex-start; padding: 1.25rem; background: linear-gradient(135deg, #f8fafc 0%, #fff 100%); border-bottom: 1px solid var(--El Alto-border); }
+.El Alto-route-card-header h3 { font-family: 'Outfit', sans-serif; font-size: 1.1rem; margin: 0 0 0.35rem; color: var(--El Alto-primary); }
+.El Alto-route-summary { font-size: 0.85rem; color: var(--El Alto-text-muted); margin: 0 0 0.5rem; }
+.El Alto-route-card-actions { display: flex; gap: 0.35rem; }
+.El Alto-route-subsidiaries { padding: 0.75rem 1.25rem; display: flex; flex-wrap: wrap; gap: 0.35rem; border-bottom: 1px solid var(--El Alto-border); }
+.El Alto-badge-close { background: none; border: none; color: inherit; margin-left: 0.25rem; cursor: pointer; opacity: 0.7; padding: 0; line-height: 1; }
+.El Alto-route-stops { padding: 1rem 1.25rem; }
+.El Alto-stop-item { display: grid; grid-template-columns: 28px 1fr auto; gap: 0.75rem; align-items: start; padding: 0.75rem 0; border-bottom: 1px dashed var(--El Alto-border); }
+.El Alto-stop-item:last-child { border-bottom: none; }
+.El Alto-stop-order { width: 28px; height: 28px; border-radius: 50%; background: var(--El Alto-primary); color: #fff; font-size: 0.75rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.El Alto-stop-route { font-size: 0.9rem; margin-bottom: 0.35rem; }
+.El Alto-stop-destinies { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.El Alto-destiny-chip { display: inline-flex; align-items: center; gap: 0.25rem; background: #f1f5f9; border-radius: 20px; padding: 0.2rem 0.6rem; font-size: 0.8rem; }
+.El Alto-destiny-chip button { background: none; border: none; color: var(--El Alto-text-muted); cursor: pointer; padding: 0 0.15rem; }
+.El Alto-stop-actions { display: flex; gap: 0.25rem; }
+.El Alto-form-section .form-control, .El Alto-form-section select.form-control { width: 100%; padding: 0.65rem 0.85rem; border: 1px solid var(--El Alto-border); border-radius: 8px; font-size: 0.9rem; }
+@media (max-width: 991px) { .El Alto-ops-layout { grid-template-columns: 1fr; } .El Alto-ops-form-panel { position: static; } }
+
+/* Modal unidades */
+.El Alto-truck-modal .modal-header { flex-direction: row; align-items: flex-start; }
+.El Alto-modal-subtitle { font-size: 0.85rem; opacity: 0.85; margin-top: 0.15rem; }
+.El Alto-modal-hint { background: #f8fafc; border: 1px solid var(--El Alto-border); border-radius: 8px; padding: 0.65rem 0.9rem; font-size: 0.85rem; color: var(--El Alto-text-muted); margin-bottom: 1rem; }
+.El Alto-modal-hint i { color: var(--El Alto-primary); margin-right: 0.35rem; }
+.El Alto-required-mark { color: #dc2626; font-weight: 600; }
+.El Alto-form-group-required > label { color: #991b1b; font-weight: 600; }
+.El Alto-form-group-required > label::after { content: ' *'; color: #dc2626; }
+.El Alto-input-required,
+.El Alto-form-group-required .El Alto-form-control,
+.El Alto-form-group-required .form-control,
+.El Alto-form-group-required select {
+    background-color: #fff5f5 !important;
+    border-color: #fecaca !important;
+}
+.El Alto-form-group-required .El Alto-owner-display {
+    background-color: #fff5f5 !important;
+    border-color: #fecaca !important;
+    color: var(--El Alto-primary);
+    font-weight: 600;
+}
+.El Alto-form-group-required.El Alto-field-error .El Alto-form-control,
+.El Alto-form-group-required.El Alto-field-error select {
+    border-color: #dc2626 !important;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
+}
+.El Alto-field-hint { display: block; font-size: 0.75rem; color: var(--El Alto-text-muted); margin-top: 0.25rem; }
+.El Alto-empty-trucks { text-align: center; }
+.El Alto-truck-modal .modal-body { max-height: 70vh; overflow-y: auto; }
+.El Alto-truck-modal .modal-footer { border-top: 1px solid var(--El Alto-border); background: #f8fafc; }
+.El Alto-prog-toolbar { margin-bottom: 1rem; }
+
+/* Modal programación */
+.El Alto-prog-modal .modal-content {
+    border: none;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 25px 50px -12px rgba(13, 59, 102, 0.28);
+}
+.El Alto-prog-modal .modal-header {
+    background: linear-gradient(135deg, var(--El Alto-primary) 0%, var(--El Alto-primary-light) 55%, #1e6b9e 100%);
+    padding: 1.35rem 1.5rem;
+    align-items: center;
+}
+.El Alto-prog-modal-header-content {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+.El Alto-prog-modal-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    color: #fff;
+    flex-shrink: 0;
+}
+.El Alto-prog-modal .modal-title {
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.15rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+.El Alto-prog-modal .modal-body {
+    padding: 1.25rem 1.5rem 1.5rem;
+    background: #fff;
+    max-height: 68vh;
+    overflow-y: auto;
+}
+.El Alto-prog-modal .modal-footer {
+    border-top: 1px solid var(--El Alto-border);
+    background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+    padding: 1rem 1.5rem;
+    gap: 0.65rem;
+}
+.El Alto-prog-form-sections {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+.El Alto-prog-form-block {
+    background: #f8fafc;
+    border: 1px solid var(--El Alto-border);
+    border-radius: 12px;
+    padding: 1rem 1.15rem 1.1rem;
+}
+.El Alto-prog-form-block-muted {
+    background: #fff;
+    border-style: dashed;
+}
+.El Alto-prog-form-block-title {
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--El Alto-primary);
+    margin: 0 0 0.9rem;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+.El Alto-prog-form-block-title i {
+    font-size: 0.82rem;
+    opacity: 0.8;
+}
+.El Alto-prog-optional {
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: 500;
+    color: var(--El Alto-text-muted);
+    font-size: 0.72rem;
+}
+.El Alto-prog-modal .select2-container--bootstrap4 .select2-selection {
+    border-radius: 8px;
+    min-height: 42px;
+    border-color: var(--El Alto-border);
+}
+.El Alto-prog-modal .El Alto-form-group-required .select2-container--bootstrap4 .select2-selection {
+    background-color: #fff5f5;
+    border-color: #fecaca;
+}
+
+/* ---- MÓDULO FINANZAS ---- */
+.El Alto-finance-modal .modal-content {
+    border: none;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 25px 50px -12px rgba(13, 59, 102, 0.28);
+}
+.El Alto-finance-modal .modal-header {
+    background: linear-gradient(135deg, #0d3b66 0%, #1a5a96 55%, #1e6b9e 100%);
+    padding: 1.35rem 1.5rem;
+    align-items: center;
+}
+.El Alto-finance-toolbar { margin-bottom: 1rem; }
+.El Alto-finance-panels {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+}
+@media (min-width: 1200px) {
+    .El Alto-finance-panels {
+        grid-template-columns: 1.15fr 0.85fr;
+        align-items: start;
+    }
+}
+.El Alto-finance-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--El Alto-border);
+}
+.El Alto-finance-panel-header h2 {
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--El Alto-primary);
+    margin: 0;
+}
+.El Alto-finance-panel-header h2 i {
+    margin-right: 0.45rem;
+    opacity: 0.85;
+}
+.El Alto-row-opening td {
+    background: #f0fdf4;
+    color: #166534;
+    font-weight: 600;
+}
+.El Alto-row-opening .El Alto-badge {
+    background: #dcfce7;
+    color: #15803d;
+}
+.El Alto-expense-modal-icon {
+    background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+}
+.El Alto-expense-modal .modal-body {
+    background: #f8fafc;
+    padding: 1.25rem 1.5rem 1.5rem;
+}
+.El Alto-expense-modal-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    padding: 0.85rem 1rem;
+    margin-bottom: 1.25rem;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%);
+    border: 1px solid #bfdbfe;
+    color: #1e3a5f;
+    font-size: 0.88rem;
+    line-height: 1.45;
+}
+.El Alto-expense-modal-banner i {
+    color: #2563eb;
+    margin-top: 0.15rem;
+}
+.El Alto-expense-amount-block {
+    background: #fff;
+    border: 1px solid var(--El Alto-border);
+    border-radius: 12px;
+    padding: 1rem 1.1rem;
+}
+.El Alto-expense-total-input {
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: var(--El Alto-primary);
+    background: #f0f7ff !important;
+}
+.El Alto-expense-modal .modal-dialog {
+    max-width: 520px;
+}
+.El Alto-expense-modal-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+.El Alto-expense-modal-section {
+    background: #fff;
+    border: 1px solid var(--El Alto-border);
+    border-radius: 12px;
+    padding: 1.1rem 1.15rem;
+}
+.El Alto-expense-modal-section-title {
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--El Alto-primary);
+    margin: 0 0 0.9rem;
+}
+.El Alto-expense-modal-amount-panel {
+    background: linear-gradient(135deg, #0d3b66 0%, #1a5a96 100%);
+    border-radius: 14px;
+    padding: 1.25rem 1.35rem;
+    color: #fff;
+    text-align: center;
+}
+.El Alto-expense-amount-label {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    opacity: 0.85;
+    margin-bottom: 0.65rem;
+}
+.El Alto-expense-amount-field {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    margin-bottom: 0.65rem;
+}
+.El Alto-expense-currency {
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+    opacity: 0.9;
+}
+.El Alto-expense-modal-amount-panel .El Alto-expense-total-input {
+    width: 160px;
+    text-align: center;
+    border: none;
+    border-radius: 10px;
+    padding: 0.55rem 0.75rem;
+    font-size: 1.6rem;
+    color: var(--El Alto-primary);
+    background: #fff !important;
+}
+.El Alto-expense-amount-hint {
+    font-size: 0.8rem;
+    opacity: 0.85;
+    line-height: 1.4;
+}
+.El Alto-row-closing td {
+    background: #fef2f2;
+    color: #991b1b;
+    font-weight: 600;
+}
+.El Alto-summary-opening {
+    border-color: #bbf7d0;
+}
+.El Alto-amount-display {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 600;
+    color: var(--El Alto-primary);
+    background: #f0f7ff !important;
+}
+.El Alto-expense-report {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+.El Alto-expense-report-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding: 0 0.25rem;
+}
+.El Alto-expense-report-title {
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--El Alto-primary);
+    margin: 0 0 0.35rem;
+}
+.El Alto-expense-report-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    font-size: 0.85rem;
+    color: var(--El Alto-text-muted);
+}
+.El Alto-expense-report-meta i { margin-right: 0.35rem; opacity: 0.8; }
+.El Alto-expense-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 1rem;
+}
+.El Alto-expense-summary-card {
+    background: linear-gradient(135deg, #0d3b66 0%, #1a5a96 100%);
+    color: #fff;
+    border-radius: 12px;
+    padding: 1rem 1.25rem;
+    box-shadow: var(--El Alto-shadow);
+}
+.El Alto-expense-summary-card.muted {
+    background: var(--El Alto-surface);
+    color: var(--El Alto-text);
+    border: 1px solid var(--El Alto-border);
+    box-shadow: none;
+}
+.El Alto-expense-summary-label {
+    display: block;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    opacity: 0.85;
+    margin-bottom: 0.35rem;
+}
+.El Alto-expense-summary-value {
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+}
+.El Alto-expense-amount { color: #b91c1c; }
+.El Alto-expense-user { font-weight: 600; font-size: 0.85rem; }
+.El Alto-expense-total-row td {
+    background: #f1f5f9;
+    font-weight: 700;
+    color: var(--El Alto-primary);
+    border-top: 2px solid var(--El Alto-border);
+}
+.El Alto-cash-status-open { color: #15803d; }
+.El Alto-cash-status-closed { color: #b91c1c; }
+.El Alto-row-expense td { color: #991b1b; }
+.El Alto-row-income td { color: #1d4ed8; }
+.El Alto-section-label { font-family: 'Outfit', sans-serif; color: var(--El Alto-primary); font-size: 0.9rem; font-weight: 600; margin-bottom: 0.75rem; }
+.El Alto-stops-header { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+.El Alto-add-stop-form { display: flex; gap: 0.35rem; align-items: center; min-width: 220px; }
+.El Alto-form-control-sm { padding: 0.4rem 0.6rem; font-size: 0.85rem; }
+.El Alto-btn-sm { padding: 0.35rem 0.65rem; font-size: 0.8rem; }
+
+/* ---- MOVIMIENTOS DE CAJA UNIFICADOS ---- */
+.El Alto-cash-movements-panel {
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--El Alto-border);
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: var(--El Alto-shadow);
+}
+.El Alto-cash-movements {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    padding: 1.35rem 1.5rem 1.5rem;
+}
+.El Alto-cash-movements-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+.El Alto-cash-movements-title {
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--El Alto-primary);
+    margin: 0 0 0.4rem;
+}
+.El Alto-cash-movements-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    font-size: 0.84rem;
+    color: var(--El Alto-text-muted);
+}
+.El Alto-cash-movements-meta i {
+    margin-right: 0.35rem;
+    opacity: 0.75;
+}
+.El Alto-cash-kpi-row {
+    margin-bottom: 0;
+}
+.El Alto-cash-kpi-balance {
+    background: linear-gradient(135deg, #0d3b66 0%, #1a5a96 100%) !important;
+    color: #fff !important;
+    border: none !important;
+}
+.El Alto-cash-kpi-balance .El Alto-expense-summary-label { opacity: 0.9; }
+.El Alto-cash-kpi-balance .El Alto-expense-summary-value { color: #fff; }
+.El Alto-cash-day-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+.El Alto-cash-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+.El Alto-cash-table-card {
+    border: 1px solid var(--El Alto-border);
+    border-radius: 12px;
+    overflow: hidden;
+    background: #fafbfc;
+}
+.El Alto-cash-table thead th {
+    background: #f1f5f9;
+    border-bottom: 2px solid var(--El Alto-border);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--El Alto-text-muted);
+    font-weight: 700;
+    padding: 0.75rem 1rem;
+}
+.El Alto-cash-table tbody td {
+    padding: 0.8rem 1rem;
+    vertical-align: middle;
+    border-color: #eef2f6;
+    background: #fff;
+}
+.El Alto-cash-row:hover td {
+    background: #f8fafc;
+}
+.El Alto-cash-type-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+.El Alto-cash-type-a { background: #dcfce7; color: #166534; }
+.El Alto-cash-type-c { background: #fee2e2; color: #991b1b; }
+.El Alto-cash-type-e { background: #dbeafe; color: #1d4ed8; }
+.El Alto-cash-type-s { background: #ffedd5; color: #c2410c; }
+.El Alto-cash-desc {
+    font-weight: 600;
+    color: var(--El Alto-text);
+    max-width: 280px;
+}
+.El Alto-cash-ref { color: var(--El Alto-text-muted); }
+.El Alto-cash-user { font-weight: 600; color: #475569; }
+.El Alto-cash-amount {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 700;
+    font-size: 0.95rem;
+}
+.El Alto-amount-in { color: #15803d; }
+.El Alto-amount-out { color: #b91c1c; }
+.El Alto-amount-base { color: var(--El Alto-primary); }
+.El Alto-cash-row-a td { border-left: 3px solid #22c55e; }
+.El Alto-cash-row-s td { border-left: 3px solid #f97316; }
+.El Alto-cash-row-e td { border-left: 3px solid #3b82f6; }
+.El Alto-cash-row-c td { border-left: 3px solid #ef4444; }
+.El Alto-cash-empty {
+    text-align: center;
+    padding: 3.5rem 1.5rem;
+    color: var(--El Alto-text-muted);
+}
+.El Alto-cash-empty i {
+    font-size: 2.25rem;
+    opacity: 0.35;
+    margin-bottom: 1rem;
+    display: block;
+}
+.El Alto-cash-empty p { margin: 0; font-size: 0.95rem; }
+.El Alto-cash-empty-initial {
+    padding: 4rem 1.5rem;
+}
+
+.El Alto-cash-movements-panel {
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--El Alto-border);
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: var(--El Alto-shadow);
+}
+.El Alto-cash-movements {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    padding: 1.35rem 1.5rem 1.5rem;
+}
+.El Alto-cash-movements-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+.El Alto-cash-movements-title {
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--El Alto-primary);
+    margin: 0 0 0.4rem;
+}
+.El Alto-cash-movements-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    font-size: 0.84rem;
+    color: var(--El Alto-text-muted);
+}
+.El Alto-cash-movements-meta i {
+    margin-right: 0.35rem;
+    opacity: 0.75;
+}
+.El Alto-cash-kpi-row {
+    margin-bottom: 0;
+}
+.El Alto-cash-kpi-balance {
+    background: linear-gradient(135deg, #0d3b66 0%, #1a5a96 100%) !important;
+    color: #fff !important;
+    border: none !important;
+}
+.El Alto-cash-kpi-balance .El Alto-expense-summary-label { opacity: 0.9; }
+.El Alto-cash-kpi-balance .El Alto-expense-summary-value { color: #fff; }
+.El Alto-cash-day-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+.El Alto-cash-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+.El Alto-cash-table-card {
+    border: 1px solid var(--El Alto-border);
+    border-radius: 12px;
+    overflow: hidden;
+    background: #fafbfc;
+}
+.El Alto-cash-table thead th {
+    background: #f1f5f9;
+    border-bottom: 2px solid var(--El Alto-border);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--El Alto-text-muted);
+    font-weight: 700;
+    padding: 0.75rem 1rem;
+}
+.El Alto-cash-table tbody td {
+    padding: 0.8rem 1rem;
+    vertical-align: middle;
+    border-color: #eef2f6;
+    background: #fff;
+}
+.El Alto-cash-row:hover td {
+    background: #f8fafc;
+}
+.El Alto-cash-type-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+.El Alto-cash-type-a { background: #dcfce7; color: #166534; }
+.El Alto-cash-type-c { background: #fee2e2; color: #991b1b; }
+.El Alto-cash-type-e { background: #dbeafe; color: #1d4ed8; }
+.El Alto-cash-type-s { background: #ffedd5; color: #c2410c; }
+.El Alto-cash-desc {
+    font-weight: 600;
+    color: var(--El Alto-text);
+    max-width: 280px;
+}
+.El Alto-cash-ref { color: var(--El Alto-text-muted); }
+.El Alto-cash-user { font-weight: 600; color: #475569; }
+.El Alto-cash-amount {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 700;
+    font-size: 0.95rem;
+}
+.El Alto-amount-in { color: #15803d; }
+.El Alto-amount-out { color: #b91c1c; }
+.El Alto-amount-base { color: var(--El Alto-primary); }
+.El Alto-cash-row-a td { border-left: 3px solid #22c55e; }
+.El Alto-cash-row-s td { border-left: 3px solid #f97316; }
+.El Alto-cash-row-e td { border-left: 3px solid #3b82f6; }
+.El Alto-cash-row-c td { border-left: 3px solid #ef4444; }
+.El Alto-cash-empty {
+    text-align: center;
+    padding: 3.5rem 1.5rem;
+    color: var(--El Alto-text-muted);
+}
+.El Alto-cash-empty i {
+    font-size: 2.25rem;
+    opacity: 0.35;
+    margin-bottom: 1rem;
+    display: block;
+}
+.El Alto-cash-empty p { margin: 0; font-size: 0.95rem; }
+.El Alto-cash-empty-initial {
+    padding: 4rem 1.5rem;
+}
+
+/* ---- EMISIÓN DE SERVICIOS (v2) ---- */
+.El Alto-guide-page {
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    padding: clamp(0.75rem, 1.5vw, 1.25rem) clamp(1rem, 2.5vw, 2rem) 2rem;
+    box-sizing: border-box;
+}
+.El Alto-guide-hero {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.25rem;
+    padding: 1rem 1.5rem;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #0d3b66 0%, #1a5a96 55%, #1e6b9e 100%);
+    color: #fff;
+    box-shadow: 0 12px 32px rgba(13, 59, 102, 0.22);
+    position: sticky;
+    top: 0;
+    z-index: 50;
+}
+.El Alto-guide-hero-text { min-width: 0; flex: 1 1 240px; }
+.El Alto-guide-hero-text--center {
+    flex: 1 1 auto;
+    width: 100%;
+    text-align: center;
+}
+.El Alto-guide-hero-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    position: absolute;
+    right: 1.5rem;
+    top: 50%;
+    transform: translateY(-50%);
+}
+.El Alto-guide-hero h1 {
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.45rem;
+    font-weight: 700;
+    margin: 0 0 0.25rem;
+    color: #fff;
+}
+.El Alto-guide-hero p { margin: 0; opacity: 0.9; font-size: 0.92rem; }
+.El Alto-guide-save-btn {
+    white-space: nowrap;
+    padding: 0.65rem 1.35rem;
+    font-weight: 700;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+.El Alto-guide-save-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+/* Tabs horizontales */
+.El Alto-guide-tabs {
+    display: flex;
+    flex-direction: row;
+    gap: 0.5rem;
+    overflow-x: auto;
+    padding: 0.35rem;
+    margin-bottom: 1.25rem;
+    background: #f1f5f9;
+    border-radius: 14px;
+    border: 1px solid var(--El Alto-border);
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+.El Alto-guide-tabs::-webkit-scrollbar { display: none; }
+.El Alto-guide-tab {
+    flex: 1 1 0;
+    min-width: 120px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.85rem 0.75rem;
+    border: 2px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    color: #64748b;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 600;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+.El Alto-guide-tab i { font-size: 1.25rem; }
+.El Alto-guide-tab:hover { background: #fff; color: var(--El Alto-primary); }
+.El Alto-guide-tab.active {
+    background: #fff;
+    border-color: var(--El Alto-primary);
+    color: var(--El Alto-primary);
+    box-shadow: 0 4px 14px rgba(13, 59, 102, 0.12);
+}
+
+/* Barra comprobante + formulario ancho completo */
+.El Alto-guide-doc-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.6rem;
+    margin-bottom: 1.25rem;
+    padding: 0.65rem 0.85rem;
+    background: #fff;
+    border: 1px solid var(--El Alto-border);
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+.El Alto-guide-doc-bar .El Alto-guide-doc-field {
+    flex: 0 0 120px;
+    min-width: 104px;
+}
+.El Alto-guide-main {
+    min-width: 0;
+    width: 100%;
+}
+.El Alto-guide-panel { display: none; animation: naluGuideFade 0.25s ease; }
+.El Alto-guide-panel.is-active { display: block; }
+@keyframes naluGuideFade {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Cards */
+.El Alto-guide-card {
+    background: #fff;
+    border: 1px solid var(--El Alto-border);
+    border-radius: 12px;
+    padding: 1rem 1.1rem;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+.El Alto-guide-card-full { margin-top: 1rem; }
+.El Alto-guide-card-head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--El Alto-primary);
+    margin-bottom: 0.85rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid #eef2f6;
+}
+.El Alto-guide-card-head i { opacity: 0.75; font-size: 0.9rem; }
+
+.El Alto-guide-doc-field label {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--El Alto-text-muted);
+    margin-bottom: 0.3rem;
+}
+
+.El Alto-guide-doc-locked,
+.El Alto-guide-doc-bar .El Alto-form-control[readonly] {
+    background: #f1f5f9;
+    color: var(--El Alto-primary);
+    font-weight: 600;
+    cursor: not-allowed;
+    border-color: #dbe3ee;
+}
+.El Alto-guide-cash-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 0.9rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.El Alto-guide-cash-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #94a3b8;
+    flex-shrink: 0;
+}
+.El Alto-guide-cash-status.is-open .El Alto-guide-cash-dot { background: #4ade80; box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.35); }
+.El Alto-guide-cash-status.is-closed .El Alto-guide-cash-dot { background: #f87171; box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.35); }
+.El Alto-guide-cash-status.is-open #guide-cash-label { color: #bbf7d0; }
+.El Alto-guide-cash-status.is-closed #guide-cash-label { color: #fecaca; }
+
+/* Formulario en 2 columnas dentro del main */
+.El Alto-guide-cols-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    align-items: start;
+}
+.El Alto-guide-col { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.El Alto-guide-fields-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.65rem 0.75rem;
+}
+.El Alto-form-group-span-2 { grid-column: 1 / -1; }
+.El Alto-form-group-action { display: flex; flex-direction: column; justify-content: flex-end; }
+
+.El Alto-guide-detail-toolbar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+}
+.El Alto-input-group { display: flex; gap: 0.35rem; }
+.El Alto-input-group .El Alto-form-control { flex: 1; min-width: 0; }
+.El Alto-guide-total-row td { background: #f8fafc; font-weight: 700; color: var(--El Alto-primary); }
+
+.El Alto-guide-loading {
+    position: fixed; inset: 0; background: rgba(255,255,255,0.8); z-index: 2000;
+    display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(2px);
+}
+.El Alto-guide-loading-inner {
+    background: #fff; padding: 1.5rem 2rem; border-radius: 12px;
+    box-shadow: 0 20px 40px rgba(13,59,102,0.15); font-weight: 600; color: var(--El Alto-primary);
+}
+
+/* Encomiendas — layout específico (compacto) */
+.El Alto-guide-service-e .El Alto-guide-card {
+    padding: 0.75rem 0.9rem;
+}
+.El Alto-guide-service-e .El Alto-guide-card-head {
+    margin-bottom: 0.6rem;
+    padding-bottom: 0.45rem;
+    font-size: 0.72rem;
+}
+.El Alto-guide-service-e .El Alto-form-group {
+    margin-bottom: 0;
+}
+.El Alto-guide-service-e .El Alto-form-group label {
+    margin-bottom: 0.25rem;
+    font-size: 0.8rem;
+}
+.El Alto-guide-service-e .El Alto-guide-e-top {
+    display: grid;
+    /* Doc +10 % adicional */
+    grid-template-columns: minmax(262px, 0.871fr) minmax(499px, 2.376fr);
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+    align-items: stretch;
+}
+.El Alto-guide-service-e .El Alto-guide-e-doc,
+.El Alto-guide-service-e .El Alto-guide-e-route {
+    height: 100%;
+}
+.El Alto-guide-service-e .El Alto-guide-e-doc-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.55rem 0.75rem;
+}
+.El Alto-guide-service-e .El Alto-guide-e-doc-fields > .El Alto-form-group {
+    min-width: 0;
+}
+.El Alto-guide-service-e #e_user_display:disabled {
+    background: #f1f5f9;
+    color: #475569;
+    cursor: not-allowed;
+    opacity: 1;
+}
+.El Alto-guide-service-e .El Alto-guide-e-route-grid {
+    display: grid;
+    /* Punto / tipo −40 % adicional (0.7 → 0.42) · Direcciones absorben el resto */
+    grid-template-columns: 0.42fr 1.58fr;
+    gap: 0.55rem 0.75rem;
+    align-items: end;
+}
+.El Alto-guide-service-e .El Alto-e-input-wrap {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+}
+.El Alto-guide-service-e .El Alto-e-input-wrap .El Alto-form-control {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+.El Alto-guide-service-e input[type="date"].El Alto-e-input-pad,
+.El Alto-guide-service-e input[type="time"].El Alto-e-input-pad {
+    padding-left: 1.95rem !important;
+    padding-right: 0.45rem !important;
+    -webkit-appearance: none;
+    appearance: none;
+}
+.El Alto-guide-service-e input[type="date"].El Alto-e-input-pad::-webkit-calendar-picker-indicator,
+.El Alto-guide-service-e input[type="time"].El Alto-e-input-pad::-webkit-calendar-picker-indicator {
+    margin: 0;
+    padding: 0;
+    opacity: 0.55;
+    cursor: pointer;
+}
+.El Alto-guide-service-e .El Alto-e-input-icon {
+    position: absolute;
+    left: 0.65rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    font-size: 0.78rem;
+    pointer-events: none;
+    z-index: 1;
+}
+.El Alto-guide-service-e .El Alto-e-input-pad {
+    padding-left: 1.95rem !important;
+}
+.El Alto-guide-service-e .El Alto-guide-e-people {
+    margin-bottom: 0.75rem;
+    padding: 0.65rem 0.8rem;
+}
+.El Alto-guide-service-e .El Alto-guide-e-people .El Alto-guide-card-head {
+    margin-bottom: 0.5rem;
+    padding-bottom: 0.35rem;
+}
+.El Alto-guide-service-e .El Alto-guide-e-person-block + .El Alto-guide-e-person-block {
+    margin-top: 0.65rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid #eef2f6;
+}
+.El Alto-guide-service-e .El Alto-guide-e-person-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.35rem;
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+}
+.El Alto-guide-service-e .El Alto-guide-e-person-block:first-child .El Alto-guide-e-person-label {
+    justify-content: flex-start;
+}
+.El Alto-guide-service-e .El Alto-guide-e-person-label > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--El Alto-primary);
+}
+.El Alto-guide-service-e .El Alto-guide-e-person-label i {
+    margin-right: 0;
+    opacity: 0.85;
+}
+.El Alto-guide-service-e .El Alto-guide-e-people .El Alto-form-group label {
+    margin-bottom: 0.2rem;
+    font-size: 0.75rem;
+}
+.El Alto-guide-service-e .El Alto-guide-e-party-fields {
+    display: grid;
+    gap: 0.4rem 0.6rem;
+    align-items: end;
+}
+/* Doc / Número / Nombre (amplio) / Teléfono (compacto) */
+.El Alto-guide-service-e .El Alto-guide-e-party-row {
+    grid-template-columns:
+        minmax(105px, 10.5fr)
+        minmax(137px, 13.65fr)
+        minmax(0, 70fr)
+        minmax(95px, 8.5fr)
+        auto;
+}
+.El Alto-guide-service-e .El Alto-form-control,
+.El Alto-guide-service-e select.El Alto-form-control {
+    min-height: 2.2rem;
+    padding: 0.45rem 0.7rem;
+    font-size: 0.9rem;
+    line-height: 1.2;
+}
+.El Alto-guide-service-e .El Alto-form-group .El Alto-input-group {
+    margin-bottom: 0;
+    display: flex;
+    align-items: stretch;
+    gap: 0.3rem;
+}
+.El Alto-guide-service-e .El Alto-form-group .El Alto-input-group .El Alto-form-control {
+    flex: 1;
+    min-width: 0;
+}
+.El Alto-guide-service-e .El Alto-form-group .El Alto-input-group .El Alto-btn-sm {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: stretch;
+    min-height: 2.2rem;
+    padding-left: 0.55rem;
+    padding-right: 0.55rem;
+    flex-shrink: 0;
+}
+
+/* Búsqueda DNI/RUC — loader sobre el input de número */
+.El Alto-guide-service-e .El Alto-doc-search-group {
+    position: relative;
+}
+.El Alto-guide-service-e .El Alto-doc-search-field {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: stretch;
+}
+.El Alto-guide-service-e .El Alto-doc-search-field .El Alto-form-control {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+}
+.El Alto-guide-service-e .El Alto-doc-search-overlay {
+    display: none;
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 4;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.94) 100%);
+    border: 1px solid rgba(13, 59, 102, 0.1);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+    pointer-events: none;
+    animation: naluDocSearchFadeIn 0.18s ease;
+}
+.El Alto-guide-service-e .El Alto-doc-search-group.is-searching .El Alto-doc-search-overlay {
+    display: flex;
+}
+.El Alto-guide-service-e .El Alto-doc-search-group.is-searching .El Alto-doc-search-field .El Alto-form-control {
+    color: transparent;
+    caret-color: transparent;
+}
+.El Alto-guide-service-e .El Alto-doc-search-overlay-inner {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+}
+.El Alto-guide-service-e .El Alto-doc-search-overlay-icon {
+    position: relative;
+    z-index: 1;
+    font-size: 0.72rem;
+    color: var(--El Alto-primary);
+    opacity: 0.95;
+}
+.El Alto-guide-service-e .El Alto-doc-search-ring {
+    position: absolute;
+    inset: 0;
+    border: 2px solid rgba(13, 59, 102, 0.1);
+    border-top-color: var(--El Alto-primary);
+    border-right-color: rgba(13, 59, 102, 0.35);
+    border-radius: 50%;
+    animation: naluDocSearchSpin 0.75s linear infinite;
+}
+.El Alto-guide-service-e .El Alto-doc-search-btn {
+    position: relative;
+    min-width: 2.2rem;
+    flex-shrink: 0;
+}
+.El Alto-guide-service-e .El Alto-doc-search-btn-spinner {
+    display: none;
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgba(13, 59, 102, 0.15);
+    border-top-color: var(--El Alto-primary);
+    border-radius: 50%;
+    animation: naluDocSearchSpin 0.65s linear infinite;
+}
+.El Alto-guide-service-e .El Alto-doc-search-group.is-searching .El Alto-doc-search-btn-icon {
+    display: none;
+}
+.El Alto-guide-service-e .El Alto-doc-search-group.is-searching .El Alto-doc-search-btn-spinner {
+    display: block;
+}
+@keyframes naluDocSearchSpin {
+    to { transform: rotate(360deg); }
+}
+@keyframes naluDocSearchFadeIn {
+    from { opacity: 0; transform: scale(0.98); }
+    to { opacity: 1; transform: scale(1); }
+}
+.El Alto-guide-service-e .El Alto-e-input-wrap .El Alto-form-control,
+.El Alto-guide-service-e .El Alto-e-input-wrap select.El Alto-form-control {
+    min-height: 2.2rem;
+}
+.El Alto-guide-service-e .El Alto-guide-e-people .El Alto-form-control,
+.El Alto-guide-service-e .El Alto-guide-e-people select.El Alto-form-control {
+    min-height: 2.05rem;
+    padding: 0.35rem 0.6rem;
+    font-size: 0.88rem;
+}
+.El Alto-guide-service-e .El Alto-guide-e-people .El Alto-form-group .El Alto-input-group .El Alto-btn-sm {
+    min-height: 2.05rem;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+}
+.El Alto-guide-service-e .El Alto-guide-e-people .El Alto-e-input-wrap .El Alto-form-control,
+.El Alto-guide-service-e .El Alto-guide-e-people .El Alto-e-input-wrap select.El Alto-form-control {
+    min-height: 2.05rem;
+}
+.El Alto-guide-service-e .El Alto-guide-e-field-name {
+    min-width: 0;
+}
+.El Alto-guide-service-e .El Alto-guide-e-field-full {
+    grid-column: 1 / -1;
+}
+.El Alto-guide-service-e .El Alto-guide-e-field-action {
+    min-width: 2.5rem;
+    display: none;
+}
+.El Alto-guide-service-e .e-addressee-rows .e-addressee-row:not(:first-child) .El Alto-guide-e-field-action {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+}
+.El Alto-guide-service-e .e-addressee-rows .e-addressee-row + .e-addressee-row {
+    margin-top: 0.4rem;
+    padding-top: 0.4rem;
+    border-top: 1px dashed #e2e8f0;
+}
+.El Alto-guide-service-e .El Alto-guide-card-full {
+    margin-top: 0.75rem;
+}
+.El Alto-guide-service-e .El Alto-guide-e-detail .El Alto-guide-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+.El Alto-guide-service-e .El Alto-guide-e-detail-count {
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    color: #64748b;
+    background: #f1f5f9;
+    border-radius: 999px;
+    padding: 0.2rem 0.65rem;
+}
+.El Alto-guide-service-e .El Alto-guide-e-detail-compose {
+    display: grid;
+    grid-template-columns: 72px 1fr minmax(110px, 130px) minmax(110px, 130px) auto;
+    gap: 0.5rem 0.65rem;
+    align-items: end;
+    padding: 0.75rem;
+    margin-bottom: 0.75rem;
+    background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+.El Alto-guide-service-e .El Alto-guide-e-detail-add .El Alto-btn {
+    min-height: 2.2rem;
+    white-space: nowrap;
+}
+.El Alto-guide-service-e .El Alto-e-input-prefix {
+    position: absolute;
+    left: 0.7rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    font-size: 0.8rem;
+    font-weight: 600;
+    pointer-events: none;
+    z-index: 1;
+}
+.El Alto-guide-service-e .El Alto-e-input-prefix-pad {
+    padding-left: 1.85rem !important;
+}
+.El Alto-guide-service-e .El Alto-guide-e-detail-body {
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #fff;
+}
+.El Alto-guide-service-e .El Alto-guide-e-detail-list-head,
+.El Alto-guide-service-e .El Alto-guide-e-detail-row {
+    display: grid;
+    grid-template-columns: 72px 1fr minmax(110px, 130px) minmax(110px, 130px) 42px;
+    gap: 0.5rem;
+    align-items: center;
+    padding: 0.55rem 0.75rem;
+}
+.El Alto-guide-service-e .El Alto-guide-e-detail-list-head {
+    background: #0d3b66;
+    color: #fff;
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+.El Alto-guide-service-e .El Alto-guide-e-detail-list {
+    max-height: 220px;
+    overflow-y: auto;
+}
+.El Alto-guide-service-e .El Alto-guide-e-detail-row {
+    border-top: 1px solid #eef2f6;
+    font-size: 0.9rem;
+    transition: background 0.15s ease;
+}
+.El Alto-guide-service-e .El Alto-guide-e-detail-row:hover {
+    background: #f8fafc;
+}
+.El Alto-guide-service-e .El Alto-guide-e-detail-row .e-item-qty {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 8px;
+    background: #e8f1f8;
+    color: var(--El Alto-primary);
+    font-weight: 700;
+    font-size: 0.85rem;
+}
+.El Alto-guide-service-e .El Alto-guide-e-detail-row .e-item-desc {
+    font-weight: 600;
+    color: #1e293b;
+    text-transform: uppercase;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.El Alto-guide-service-e .El Alto-guide-e-detail-row .e-item-price,
+.El Alto-guide-service-e .El Alto-guide-e-detail-row .e-item-amount {
+    font-variant-numeric: tabular-nums;
+    color: #475569;
+}
+.El Alto-guide-service-e .El Alto-guide-e-detail-row .e-item-amount {
+    font-weight: 700;
+    color: var(--El Alto-primary);
+}
+.El Alto-guide-service-e .El Alto-guide-e-detail-row .e-remove-detail {
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border-radius: 8px;
+    color: #b91c1c;
+    border-color: #fecaca;
+}
+.El Alto-guide-service-e .El Alto-guide-e-detail-row .e-remove-detail:hover {
+    background: #fef2f2;
+}
+.El Alto-guide-service-e .El Alto-guide-e-detail-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 1.5rem 1rem;
+    color: #94a3b8;
+    text-align: center;
+}
+.El Alto-guide-service-e .El Alto-guide-e-detail-empty i {
+    font-size: 1.5rem;
+    opacity: 0.7;
+}
+.El Alto-guide-service-e .El Alto-guide-e-detail-empty p {
+    margin: 0;
+    font-size: 0.88rem;
+}
+.El Alto-guide-service-e .El Alto-guide-e-detail-summary {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-top: 0.75rem;
+}
+.El Alto-guide-service-e .El Alto-guide-e-summary-item {
+    min-width: 120px;
+    padding: 0.55rem 0.85rem;
+    border-radius: 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+.El Alto-guide-service-e .El Alto-guide-e-summary-item span {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+}
+.El Alto-guide-service-e .El Alto-guide-e-summary-item strong {
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.95rem;
+    color: #334155;
+    font-variant-numeric: tabular-nums;
+}
+.El Alto-guide-service-e .El Alto-guide-e-summary-total {
+    background: linear-gradient(135deg, #0d3b66 0%, #1a5a96 100%);
+    border-color: transparent;
+}
+.El Alto-guide-service-e .El Alto-guide-e-summary-total span,
+.El Alto-guide-service-e .El Alto-guide-e-summary-total strong {
+    color: #fff;
+}
+.El Alto-guide-service-e .El Alto-guide-e-summary-total strong {
+    font-size: 1.1rem;
+}
+.El Alto-guide-service-e .El Alto-guide-detail-toolbar {
+    gap: 0.4rem;
+    margin-bottom: 0.55rem;
+}
+.El Alto-guide-service-e .El Alto-guide-e-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.85rem;
+    flex-wrap: wrap;
+    margin-top: 1rem;
+    padding: 0.85rem 1rem;
+    background: #fff;
+    border: 1px solid var(--El Alto-border);
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    position: sticky;
+    bottom: 0.75rem;
+    z-index: 20;
+}
+.El Alto-guide-service-e .El Alto-guide-e-footer-left,
+.El Alto-guide-service-e .El Alto-guide-e-footer-right {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    flex-wrap: wrap;
+}
+.El Alto-guide-service-e .El Alto-guide-e-footer .El Alto-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 2.45rem;
+    padding: 0.55rem 1.1rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.El Alto-guide-service-e .El Alto-guide-e-btn-clear,
+.El Alto-guide-service-e .El Alto-guide-e-btn-cancel {
+    background: #fff;
+    border: 1px solid #d0d7e2;
+    color: #475569;
+}
+.El Alto-guide-service-e .El Alto-guide-e-btn-clear:hover,
+.El Alto-guide-service-e .El Alto-guide-e-btn-cancel:hover {
+    background: #f8fafc;
+    border-color: #94a3b8;
+    color: #1e293b;
+}
+.El Alto-guide-service-e .El Alto-guide-e-btn-save {
+    font-weight: 700;
+    padding: 0.8rem 1.75rem;
+    min-width: 240px;
+    font-size: 1rem;
+    box-shadow: 0 4px 12px rgba(13, 59, 102, 0.22);
+}
+.El Alto-guide-service-e .El Alto-guide-e-btn-save:disabled {
+    opacity: 0.55;
+    box-shadow: none;
+    cursor: not-allowed;
+}
+
+/* Mudanza, Delivery y Carga — mismo lenguaje visual que encomiendas */
+.El Alto-guide-service-m,
+.El Alto-guide-service-d,
+.El Alto-guide-service-c {
+    --El Alto-guide-accent: #0d3b66;
+    --El Alto-guide-accent-light: #1a5a96;
+}
+
+.El Alto-guide-service-m {
+    --El Alto-guide-accent: #6d28d9;
+    --El Alto-guide-accent-light: #8b5cf6;
+}
+
+.El Alto-guide-service-d {
+    --El Alto-guide-accent: #047857;
+    --El Alto-guide-accent-light: #10b981;
+}
+
+.El Alto-guide-service-c {
+    --El Alto-guide-accent: #c2410c;
+    --El Alto-guide-accent-light: #f97316;
+}
+
+.El Alto-guide-service-m .El Alto-guide-card,
+.El Alto-guide-service-d .El Alto-guide-card,
+.El Alto-guide-service-c .El Alto-guide-card {
+    padding: 0.75rem 0.9rem;
+}
+
+.El Alto-guide-service-m .El Alto-guide-card-head,
+.El Alto-guide-service-d .El Alto-guide-card-head,
+.El Alto-guide-service-c .El Alto-guide-card-head {
+    margin-bottom: 0.6rem;
+    padding-bottom: 0.45rem;
+    font-size: 0.72rem;
+    color: var(--El Alto-guide-accent);
+}
+
+.El Alto-guide-service-m .El Alto-form-group,
+.El Alto-guide-service-d .El Alto-form-group,
+.El Alto-guide-service-c .El Alto-form-group {
+    margin-bottom: 0;
+}
+
+.El Alto-guide-service-m .El Alto-form-group label,
+.El Alto-guide-service-d .El Alto-form-group label,
+.El Alto-guide-service-c .El Alto-form-group label {
+    margin-bottom: 0.25rem;
+    font-size: 0.8rem;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-top,
+.El Alto-guide-service-d .El Alto-guide-e-top,
+.El Alto-guide-service-c .El Alto-guide-e-top {
+    display: grid;
+    grid-template-columns: minmax(280px, 1fr) minmax(320px, 1.2fr);
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+    align-items: stretch;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-top--balanced,
+.El Alto-guide-service-d .El Alto-guide-e-top--balanced,
+.El Alto-guide-service-c .El Alto-guide-e-top--balanced {
+    grid-template-columns: 1fr 1fr;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-doc-fields,
+.El Alto-guide-service-d .El Alto-guide-e-doc-fields,
+.El Alto-guide-service-c .El Alto-guide-e-doc-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.55rem 0.75rem;
+}
+
+.El Alto-guide-service-m .El Alto-e-input-wrap,
+.El Alto-guide-service-d .El Alto-e-input-wrap,
+.El Alto-guide-service-c .El Alto-e-input-wrap {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+}
+
+.El Alto-guide-service-m .El Alto-e-input-icon,
+.El Alto-guide-service-d .El Alto-e-input-icon,
+.El Alto-guide-service-c .El Alto-e-input-icon {
+    position: absolute;
+    left: 0.65rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    font-size: 0.78rem;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.El Alto-guide-service-m .El Alto-e-input-pad,
+.El Alto-guide-service-d .El Alto-e-input-pad,
+.El Alto-guide-service-c .El Alto-e-input-pad {
+    padding-left: 1.95rem !important;
+}
+
+.El Alto-guide-service-m input[type="date"].El Alto-e-input-pad,
+.El Alto-guide-service-m input[type="time"].El Alto-e-input-pad,
+.El Alto-guide-service-d input[type="date"].El Alto-e-input-pad,
+.El Alto-guide-service-d input[type="time"].El Alto-e-input-pad,
+.El Alto-guide-service-c input[type="date"].El Alto-e-input-pad,
+.El Alto-guide-service-c input[type="time"].El Alto-e-input-pad {
+    padding-left: 1.95rem !important;
+    padding-right: 0.45rem !important;
+}
+
+.El Alto-guide-service-m .El Alto-e-input-prefix,
+.El Alto-guide-service-d .El Alto-e-input-prefix,
+.El Alto-guide-service-c .El Alto-e-input-prefix {
+    position: absolute;
+    left: 0.7rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    font-size: 0.8rem;
+    font-weight: 600;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.El Alto-guide-service-m .El Alto-e-input-prefix-pad,
+.El Alto-guide-service-d .El Alto-e-input-prefix-pad,
+.El Alto-guide-service-c .El Alto-e-input-prefix-pad {
+    padding-left: 1.85rem !important;
+}
+
+.El Alto-guide-service-m .El Alto-form-control,
+.El Alto-guide-service-d .El Alto-form-control,
+.El Alto-guide-service-c .El Alto-form-control,
+.El Alto-guide-service-m select.El Alto-form-control,
+.El Alto-guide-service-d select.El Alto-form-control,
+.El Alto-guide-service-c select.El Alto-form-control {
+    min-height: 2.2rem;
+    padding: 0.45rem 0.7rem;
+    font-size: 0.9rem;
+    line-height: 1.2;
+}
+
+.El Alto-guide-s-route-panels {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+}
+
+.El Alto-guide-s-route-panel {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 0.65rem 0.75rem;
+}
+
+.El Alto-guide-s-route-panel-origin {
+    border-left: 3px solid var(--El Alto-guide-accent-light, #1a5a96);
+}
+
+.El Alto-guide-s-route-panel-dest {
+    border-left: 3px solid #64748b;
+}
+
+.El Alto-guide-s-route-panel-title {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0 0 0.55rem;
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+}
+
+.El Alto-guide-s-route-panel-title i {
+    color: var(--El Alto-guide-accent);
+}
+
+.El Alto-guide-s-route-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.55rem 0.65rem;
+}
+
+.El Alto-guide-s-field-full {
+    grid-column: 1 / -1;
+}
+
+.El Alto-guide-service-m .El Alto-guide-card-full,
+.El Alto-guide-service-d .El Alto-guide-card-full,
+.El Alto-guide-service-c .El Alto-guide-card-full {
+    margin-top: 0;
+    margin-bottom: 0.75rem;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-detail .El Alto-guide-card-head,
+.El Alto-guide-service-d .El Alto-guide-e-detail .El Alto-guide-card-head,
+.El Alto-guide-service-c .El Alto-guide-e-detail .El Alto-guide-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-detail-count,
+.El Alto-guide-service-d .El Alto-guide-e-detail-count,
+.El Alto-guide-service-c .El Alto-guide-e-detail-count {
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    color: #64748b;
+    background: #f1f5f9;
+    border-radius: 999px;
+    padding: 0.2rem 0.65rem;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-detail-compose,
+.El Alto-guide-service-d .El Alto-guide-e-detail-compose,
+.El Alto-guide-service-c .El Alto-guide-e-detail-compose {
+    display: grid;
+    gap: 0.5rem 0.65rem;
+    align-items: end;
+    padding: 0.75rem;
+    margin-bottom: 0.75rem;
+    background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-detail-compose--2 {
+    grid-template-columns: 72px 1fr auto;
+}
+
+.El Alto-guide-service-d .El Alto-guide-e-detail-compose--3,
+.El Alto-guide-service-c .El Alto-guide-e-detail-compose--cargo {
+    grid-template-columns: 1fr minmax(110px, 130px) auto;
+}
+
+.El Alto-guide-service-c .El Alto-guide-e-detail-compose--cargo {
+    grid-template-columns: 72px 1fr minmax(110px, 130px) auto;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-detail-body,
+.El Alto-guide-service-d .El Alto-guide-e-detail-body,
+.El Alto-guide-service-c .El Alto-guide-e-detail-body {
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #fff;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-detail-list-head,
+.El Alto-guide-service-d .El Alto-guide-e-detail-list-head,
+.El Alto-guide-service-c .El Alto-guide-e-detail-list-head,
+.El Alto-guide-service-m .El Alto-guide-e-detail-row,
+.El Alto-guide-service-d .El Alto-guide-e-detail-row,
+.El Alto-guide-service-c .El Alto-guide-e-detail-row {
+    display: grid;
+    gap: 0.5rem;
+    align-items: center;
+    padding: 0.55rem 0.75rem;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-detail-list-head--2,
+.El Alto-guide-service-m .El Alto-guide-e-detail-row--2 {
+    grid-template-columns: 72px 1fr 42px;
+}
+
+.El Alto-guide-service-d .El Alto-guide-e-detail-list-head--3,
+.El Alto-guide-service-d .El Alto-guide-e-detail-row--3 {
+    grid-template-columns: 1fr minmax(110px, 130px) 42px;
+}
+
+.El Alto-guide-service-c .El Alto-guide-e-detail-list-head--cargo,
+.El Alto-guide-service-c .El Alto-guide-e-detail-row--cargo {
+    grid-template-columns: 72px 1fr minmax(110px, 130px) 42px;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-detail-list-head,
+.El Alto-guide-service-d .El Alto-guide-e-detail-list-head,
+.El Alto-guide-service-c .El Alto-guide-e-detail-list-head {
+    background: var(--El Alto-guide-accent);
+    color: #fff;
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-detail-list,
+.El Alto-guide-service-d .El Alto-guide-e-detail-list,
+.El Alto-guide-service-c .El Alto-guide-e-detail-list {
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-detail-row,
+.El Alto-guide-service-d .El Alto-guide-e-detail-row,
+.El Alto-guide-service-c .El Alto-guide-e-detail-row {
+    border-top: 1px solid #eef2f6;
+    font-size: 0.9rem;
+    transition: background 0.15s ease;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-detail-row:hover,
+.El Alto-guide-service-d .El Alto-guide-e-detail-row:hover,
+.El Alto-guide-service-c .El Alto-guide-e-detail-row:hover {
+    background: #f8fafc;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-detail-add .El Alto-btn,
+.El Alto-guide-service-d .El Alto-guide-e-detail-add .El Alto-btn,
+.El Alto-guide-service-c .El Alto-guide-e-detail-add .El Alto-btn {
+    min-height: 2.2rem;
+    white-space: nowrap;
+}
+
+.El Alto-guide-service-d .El Alto-guide-e-doc,
+.El Alto-guide-service-c .El Alto-guide-e-doc {
+    margin-bottom: 0.75rem;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-detail-row .e-item-qty,
+.El Alto-guide-service-d .El Alto-guide-e-detail-row .e-item-qty,
+.El Alto-guide-service-c .El Alto-guide-e-detail-row .e-item-qty {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--El Alto-guide-accent-light) 18%, white);
+    color: var(--El Alto-guide-accent);
+    font-weight: 700;
+    font-size: 0.85rem;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-detail-row .e-remove-detail,
+.El Alto-guide-service-d .El Alto-guide-e-detail-row .e-remove-detail,
+.El Alto-guide-service-c .El Alto-guide-e-detail-row .e-remove-detail {
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border-radius: 8px;
+    color: #b91c1c;
+    border-color: #fecaca;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-detail-row .e-remove-detail:hover,
+.El Alto-guide-service-d .El Alto-guide-e-detail-row .e-remove-detail:hover,
+.El Alto-guide-service-c .El Alto-guide-e-detail-row .e-remove-detail:hover {
+    background: #fef2f2;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-detail-row .e-item-desc,
+.El Alto-guide-service-d .El Alto-guide-e-detail-row .e-item-desc,
+.El Alto-guide-service-c .El Alto-guide-e-detail-row .e-item-desc {
+    font-weight: 600;
+    color: #1e293b;
+    text-transform: uppercase;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-detail-row .e-item-amount,
+.El Alto-guide-service-d .El Alto-guide-e-detail-row .e-item-amount,
+.El Alto-guide-service-c .El Alto-guide-e-detail-row .e-item-amount {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    color: var(--El Alto-guide-accent);
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-detail-empty,
+.El Alto-guide-service-d .El Alto-guide-e-detail-empty,
+.El Alto-guide-service-c .El Alto-guide-e-detail-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 1.5rem 1rem;
+    color: #94a3b8;
+    text-align: center;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-detail-empty i,
+.El Alto-guide-service-d .El Alto-guide-e-detail-empty i,
+.El Alto-guide-service-c .El Alto-guide-e-detail-empty i {
+    font-size: 1.5rem;
+    opacity: 0.7;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-detail-summary,
+.El Alto-guide-service-d .El Alto-guide-e-detail-summary,
+.El Alto-guide-service-c .El Alto-guide-e-detail-summary {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-top: 0.75rem;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-summary-item,
+.El Alto-guide-service-d .El Alto-guide-e-summary-item,
+.El Alto-guide-service-c .El Alto-guide-e-summary-item {
+    min-width: 120px;
+    padding: 0.55rem 0.85rem;
+    border-radius: 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-summary-item span,
+.El Alto-guide-service-d .El Alto-guide-e-summary-item span,
+.El Alto-guide-service-c .El Alto-guide-e-summary-item span {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-summary-total,
+.El Alto-guide-service-d .El Alto-guide-e-summary-total,
+.El Alto-guide-service-c .El Alto-guide-e-summary-total {
+    background: linear-gradient(135deg, var(--El Alto-guide-accent) 0%, var(--El Alto-guide-accent-light) 100%);
+    border-color: transparent;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-summary-total span,
+.El Alto-guide-service-d .El Alto-guide-e-summary-total span,
+.El Alto-guide-service-c .El Alto-guide-e-summary-total span,
+.El Alto-guide-service-m .El Alto-guide-e-summary-total strong,
+.El Alto-guide-service-d .El Alto-guide-e-summary-total strong,
+.El Alto-guide-service-c .El Alto-guide-e-summary-total strong {
+    color: #fff;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-footer,
+.El Alto-guide-service-d .El Alto-guide-e-footer,
+.El Alto-guide-service-c .El Alto-guide-e-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.85rem;
+    flex-wrap: wrap;
+    margin-top: 1rem;
+    padding: 0.85rem 1rem;
+    background: #fff;
+    border: 1px solid var(--El Alto-border);
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    position: sticky;
+    bottom: 0.75rem;
+    z-index: 20;
+}
+
+.El Alto-guide-service-m .El Alto-guide-e-btn-save,
+.El Alto-guide-service-d .El Alto-guide-e-btn-save,
+.El Alto-guide-service-c .El Alto-guide-e-btn-save {
+    font-weight: 700;
+    padding: 0.8rem 1.75rem;
+    min-width: 220px;
+    font-size: 1rem;
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--El Alto-guide-accent) 22%, transparent);
+}
+
+.El Alto-guide-service-c .El Alto-input-group {
+    display: flex;
+    gap: 0.3rem;
+    align-items: stretch;
+}
+
+.El Alto-guide-service-c .El Alto-doc-search-btn {
+    min-height: 2.2rem;
+}
+
+@media (max-width: 1100px) {
+    .El Alto-guide-service-m .El Alto-guide-e-top,
+    .El Alto-guide-service-d .El Alto-guide-e-top,
+    .El Alto-guide-service-c .El Alto-guide-e-top,
+    .El Alto-guide-s-route-panels {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 768px) {
+    .El Alto-guide-service-m .El Alto-guide-e-detail-compose--2,
+    .El Alto-guide-service-d .El Alto-guide-e-detail-compose--3,
+    .El Alto-guide-service-c .El Alto-guide-e-detail-compose--cargo,
+    .El Alto-guide-service-m .El Alto-guide-e-doc-fields,
+    .El Alto-guide-service-d .El Alto-guide-e-doc-fields,
+    .El Alto-guide-service-c .El Alto-guide-e-doc-fields,
+    .El Alto-guide-s-route-fields {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Footer genérico por servicio (Mudanza/Delivery/Carga) */
+.El Alto-guide-service-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.85rem;
+    flex-wrap: wrap;
+    margin-top: 1rem;
+    padding: 0.85rem 1rem;
+    background: #fff;
+    border: 1px solid var(--El Alto-border);
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    position: sticky;
+    bottom: 0.75rem;
+    z-index: 20;
+}
+.El Alto-guide-service-footer-left,
+.El Alto-guide-service-footer-right {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    flex-wrap: wrap;
+}
+.El Alto-guide-service-footer .El Alto-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 2.45rem;
+    padding: 0.55rem 1.1rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.El Alto-guide-service-footer .El Alto-btn-primary {
+    font-weight: 700;
+    padding: 0.55rem 1.35rem;
+    min-width: 190px;
+    box-shadow: 0 4px 12px rgba(13, 59, 102, 0.22);
+}
+.El Alto-guide-service-footer .El Alto-btn-primary:disabled {
+    opacity: 0.55;
+    box-shadow: none;
+    cursor: not-allowed;
+}
+
+@media (max-width: 1024px) {
+    .El Alto-guide-hero-actions {
+        position: static;
+        transform: none;
+        width: 100%;
+        justify-content: flex-end;
+    }
+    .El Alto-guide-service-e .El Alto-guide-e-top { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 768px) {
+    .El Alto-guide-cols-2 { grid-template-columns: 1fr; }
+    .El Alto-guide-fields-2 { grid-template-columns: 1fr; }
+    .El Alto-guide-doc-bar .El Alto-guide-doc-field { flex: 1 1 100%; }
+    .El Alto-guide-tab { min-width: 100px; padding: 0.7rem 0.5rem; font-size: 0.75rem; }
+    .El Alto-guide-tab i { font-size: 1.1rem; }
+    .El Alto-guide-detail-toolbar { grid-template-columns: 1fr; }
+    .El Alto-guide-hero-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .El Alto-guide-save-btn { width: 100%; justify-content: center; }
+    .El Alto-guide-service-e .El Alto-guide-e-doc-fields { grid-template-columns: 1fr; }
+    .El Alto-guide-service-e .El Alto-guide-e-doc-fields > .El Alto-form-group {
+        width: 100%;
+        max-width: 100%;
+    }
+    .El Alto-guide-service-e input[type="date"].El Alto-form-control,
+    .El Alto-guide-service-e input[type="time"].El Alto-form-control {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        font-size: 16px; /* evita zoom forzado en iOS */
+        line-height: 1.25;
+    }
+    .El Alto-guide-service-e input[type="date"].El Alto-e-input-pad,
+    .El Alto-guide-service-e input[type="time"].El Alto-e-input-pad {
+        padding-left: 2.1rem !important;
+        padding-right: 0.55rem !important;
+    }
+    .El Alto-guide-service-e .El Alto-guide-e-route-grid { grid-template-columns: 1fr; }
+    .El Alto-guide-service-e .El Alto-guide-e-party-row {
+        grid-template-columns: 1fr 1fr;
+    }
+    .El Alto-guide-service-e .El Alto-guide-e-field-name,
+    .El Alto-guide-service-e .El Alto-guide-e-field-full {
+        grid-column: 1 / -1;
+    }
+    .El Alto-guide-service-e .El Alto-guide-e-field-action {
+        grid-column: 1 / -1;
+        justify-self: start;
+        display: flex;
+    }
+    .El Alto-guide-service-e .El Alto-guide-e-footer {
+        flex-direction: column;
+        align-items: stretch;
+        position: sticky;
+        bottom: 0.5rem;
+    }
+    .El Alto-guide-service-e .El Alto-guide-e-footer-left,
+    .El Alto-guide-service-e .El Alto-guide-e-footer-right {
+        width: 100%;
+    }
+    .El Alto-guide-service-e .El Alto-guide-e-footer-left {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.5rem;
+    }
+    .El Alto-guide-service-e .El Alto-guide-e-footer-right .El Alto-guide-e-btn-save {
+        width: 100%;
+        min-width: 0;
+    }
+    .El Alto-guide-service-footer {
+        flex-direction: column;
+        align-items: stretch;
+        bottom: 0.5rem;
+    }
+    .El Alto-guide-service-footer-left,
+    .El Alto-guide-service-footer-right {
+        width: 100%;
+    }
+    .El Alto-guide-service-footer-left {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.5rem;
+    }
+    .El Alto-guide-service-footer-right .El Alto-btn-primary {
+        width: 100%;
+        min-width: 0;
+    }
+    .El Alto-guide-service-e .El Alto-guide-e-detail-compose {
+        grid-template-columns: 1fr 1fr;
+    }
+    .El Alto-guide-service-e .El Alto-guide-e-detail-desc,
+    .El Alto-guide-service-e .El Alto-guide-e-detail-add {
+        grid-column: 1 / -1;
+    }
+    .El Alto-guide-service-e .El Alto-guide-e-detail-list-head {
+        display: none;
+    }
+    .El Alto-guide-service-e .El Alto-guide-e-detail-row {
+        grid-template-columns: 2.5rem 1fr auto;
+        grid-template-areas:
+            "qty desc action"
+            "qty price amount";
+        row-gap: 0.25rem;
+    }
+    .El Alto-guide-service-e .El Alto-guide-e-detail-row .e-item-qty { grid-area: qty; }
+    .El Alto-guide-service-e .El Alto-guide-e-detail-row .e-item-desc { grid-area: desc; }
+    .El Alto-guide-service-e .El Alto-guide-e-detail-row .e-item-price { grid-area: price; font-size: 0.8rem; }
+    .El Alto-guide-service-e .El Alto-guide-e-detail-row .e-item-amount { grid-area: amount; }
+    .El Alto-guide-service-e .El Alto-guide-e-detail-row .e-remove-detail { grid-area: action; justify-self: end; }
+    .El Alto-guide-service-e .El Alto-guide-e-detail-summary {
+        justify-content: stretch;
+    }
+    .El Alto-guide-service-e .El Alto-guide-e-summary-item {
+        flex: 1 1 30%;
+        min-width: 0;
+    }
+}
+
+/* ---- REPORTE DE ENCOMIENDAS ---- */
+.El Alto-report-page {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.El Alto-report-hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.25rem;
+    padding: 1.25rem 1.5rem;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #0d3b66 0%, #1a5a96 55%, #1e6b9e 100%);
+    color: #fff;
+    box-shadow: 0 12px 32px rgba(13, 59, 102, 0.22);
+}
+.El Alto-report-hero h1 {
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin: 0 0 0.25rem;
+    color: #fff;
+}
+.El Alto-report-hero h1 i { margin-right: 0.4rem; opacity: 0.9; }
+.El Alto-report-hero p { margin: 0; opacity: 0.88; font-size: 0.92rem; }
+.El Alto-report-sede {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.45rem 0.85rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.El Alto-report-filters { margin-bottom: 1rem; }
+.El Alto-report-results-wrap { min-height: 200px; }
+
+.El Alto-report-empty,
+.El Alto-report-loading {
+    text-align: center;
+    padding: 3rem 1.5rem;
+    color: var(--El Alto-text-muted);
+}
+.El Alto-report-empty i,
+.El Alto-report-loading i {
+    font-size: 2.5rem;
+    margin-bottom: 0.75rem;
+    opacity: 0.35;
+    display: block;
+}
+.El Alto-report-loading i { opacity: 0.7; }
+
+.El Alto-report-output { animation: naluFadeIn 0.35s ease; width: 100%; }
+@keyframes naluFadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.El Alto-report-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid var(--El Alto-border);
+}
+.El Alto-report-toolbar-left {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+.El Alto-report-count {
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: var(--El Alto-primary);
+}
+.El Alto-report-period {
+    font-size: 0.82rem;
+    color: var(--El Alto-text-muted);
+    padding: 0.2rem 0.65rem;
+    background: #f1f5f9;
+    border-radius: 6px;
+}
+.El Alto-report-toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+.El Alto-report-search-inline {
+    position: relative;
+    min-width: 200px;
+}
+.El Alto-report-search-inline i {
+    position: absolute;
+    left: 0.75rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--El Alto-text-muted);
+    font-size: 0.8rem;
+    pointer-events: none;
+}
+.El Alto-report-search-inline input {
+    padding-left: 2rem;
+    font-size: 0.85rem;
+    height: 34px;
+}
+
+.El Alto-report-table-wrap {
+    border-radius: 12px;
+    border: 1px solid var(--El Alto-border);
+    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+    width: 100%;
+}
+.El Alto-report-table {
+    width: 100%;
+    min-width: 1100px;
+    margin: 0;
+    font-size: 0.82rem;
+}
+.El Alto-report-table thead th {
+    background: #f8fafc;
+    color: #475569;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 0.75rem 0.65rem;
+    border-bottom: 2px solid #e2e8f0;
+    white-space: nowrap;
+}
+.El Alto-report-table tbody td {
+    padding: 0.7rem 0.65rem;
+    vertical-align: middle;
+    border-bottom: 1px solid #f1f5f9;
+}
+.El Alto-report-table tbody tr:hover td { background: #f8fafc; }
+.El Alto-report-table tbody tr:last-child td { border-bottom: none; }
+
+.El Alto-report-row-cancelled td { opacity: 0.55; background: #fef2f2 !important; }
+.El Alto-report-row-exchange td { background: #fffbeb !important; }
+
+.El Alto-report-date { white-space: nowrap; font-weight: 500; }
+.El Alto-report-doc {
+    display: block;
+    font-weight: 700;
+    font-family: 'Outfit', monospace;
+    letter-spacing: 0.02em;
+}
+.El Alto-report-doc-type {
+    display: block;
+    color: var(--El Alto-text-muted);
+    font-size: 0.72rem;
+    margin-top: 0.1rem;
+}
+.El Alto-report-detail span { display: block; font-weight: 500; }
+.El Alto-report-detail small { color: var(--El Alto-text-muted); font-size: 0.72rem; }
+
+.El Alto-report-svc {
+    display: inline-block;
+    padding: 0.2rem 0.55rem;
+    border-radius: 6px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+.El Alto-report-svc-e { background: #dbeafe; color: #1e40af; }
+.El Alto-report-svc-m { background: #ede9fe; color: #5b21b6; }
+.El Alto-report-svc-d { background: #d1fae5; color: #065f46; }
+.El Alto-report-svc-c { background: #ffedd5; color: #9a3412; }
+
+.El Alto-report-amount strong { display: block; font-size: 0.88rem; }
+.El Alto-report-pay {
+    display: block;
+    font-size: 0.68rem;
+    margin-top: 0.15rem;
+    font-weight: 600;
+}
+.El Alto-report-pay-c { color: #059669; }
+.El Alto-report-pay-d { color: #d97706; }
+
+.El Alto-report-status {
+    display: inline-block;
+    padding: 0.18rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+}
+.El Alto-report-status-ok { background: #d1fae5; color: #065f46; }
+.El Alto-report-status-cancel { background: #fee2e2; color: #991b1b; }
+.El Alto-report-tag-warn {
+    display: inline-block;
+    padding: 0.15rem 0.45rem;
+    border-radius: 4px;
+    background: #fef3c7;
+    color: #92400e;
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.El Alto-report-actions {
+    display: flex;
+    gap: 0.3rem;
+    justify-content: center;
+    white-space: nowrap;
+}
+.El Alto-report-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border: 1px solid var(--El Alto-border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--El Alto-primary);
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+    text-decoration: none;
+}
+.El Alto-report-action-btn:hover {
+    background: #eff6ff;
+    border-color: #93c5fd;
+    color: var(--El Alto-primary);
+}
+.El Alto-report-action-danger { color: #dc2626; }
+.El Alto-report-action-danger:hover { background: #fef2f2; border-color: #fca5a5; }
+
+@media (max-width: 768px) {
+    .El Alto-report-hero { flex-direction: column; align-items: flex-start; }
+    .El Alto-report-toolbar { flex-direction: column; align-items: stretch; }
+    .El Alto-report-toolbar-right { width: 100%; }
+    .El Alto-report-search-inline { flex: 1; min-width: 0; }
+}
+
+/* Gestión de sedes y series */
+.El Alto-subsidiary-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.El Alto-subsidiary-card {
+    background: #fff;
+    border: 1px solid var(--El Alto-border, #e2e8f0);
+    border-radius: 12px;
+    padding: 1.1rem 1.25rem;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.El Alto-subsidiary-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.El Alto-subsidiary-card-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    margin: 0 0 0.35rem;
+    color: var(--El Alto-primary, #0d3b66);
+}
+
+.El Alto-subsidiary-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.El Alto-subsidiary-card-address {
+    font-size: 0.8rem;
+    color: #64748b;
+}
+
+.El Alto-subsidiary-serial-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0.75rem;
+}
+
+.El Alto-subsidiary-serial-group {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 0.75rem;
+}
+
+.El Alto-subsidiary-serial-group-e { border-left: 3px solid #3b82f6; }
+.El Alto-subsidiary-serial-group-m { border-left: 3px solid #8b5cf6; }
+.El Alto-subsidiary-serial-group-d { border-left: 3px solid #10b981; }
+.El Alto-subsidiary-serial-group-c { border-left: 3px solid #f97316; }
+.El Alto-subsidiary-serial-group-p { border-left: 3px solid #64748b; }
+
+.El Alto-subsidiary-serial-group-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #475569;
+    margin: 0 0 0.55rem;
+}
+
+.El Alto-subsidiary-serial-items {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.El Alto-subsidiary-serial-item {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 0.5rem;
+    align-items: center;
+    font-size: 0.82rem;
+}
+
+.El Alto-subsidiary-serial-label {
+    color: #64748b;
+    font-weight: 600;
+}
+
+.El Alto-subsidiary-serial-value {
+    font-weight: 700;
+    color: #0f172a;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.El Alto-subsidiary-serial-corr {
+    font-size: 0.72rem;
+    color: #0369a1;
+    background: #e0f2fe;
+    padding: 0.1rem 0.35rem;
+    border-radius: 999px;
+    font-weight: 700;
+}
+
+.El Alto-subsidiary-card-empty,
+.El Alto-subsidiary-card-empty-wrap {
+    color: #64748b;
+    font-size: 0.9rem;
+}
+
+.El Alto-subsidiary-form-serial-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    margin-top: 0.5rem;
+}
+
+.El Alto-subsidiary-form-serial-group {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 0.85rem;
+}
+
+.El Alto-subsidiary-form-serial-group h6 {
+    margin: 0 0 0.65rem;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--El Alto-primary, #0d3b66);
+}
+
+.El Alto-subsidiary-form-serial-group h6 i {
+    margin-right: 0.35rem;
+    opacity: 0.85;
+}
+
+/* Modal sedes — layout con scroll y secciones */
+.El Alto-subsidiary-modal .modal-content {
+    border: none;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 25px 50px -12px rgba(13, 59, 102, 0.28);
+    max-height: calc(100vh - 2rem);
+    display: flex;
+    flex-direction: column;
+}
+
+.El Alto-subsidiary-modal .modal-header {
+    background: linear-gradient(135deg, var(--El Alto-primary) 0%, var(--El Alto-primary-light, #1a5a96) 55%, #1e6b9e 100%);
+    padding: 1.25rem 1.5rem;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.El Alto-subsidiary-modal-header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-width: 0;
+}
+
+.El Alto-subsidiary-modal-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+    color: #fff;
+    flex-shrink: 0;
+}
+
+.El Alto-subsidiary-modal .modal-title {
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.12rem;
+    font-weight: 600;
+}
+
+.El Alto-subsidiary-modal-company-badge {
+    display: inline-block;
+    margin-left: 0.35rem;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.18);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+}
+
+.El Alto-subsidiary-modal form {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+.El Alto-subsidiary-modal .modal-body {
+    padding: 1.15rem 1.5rem 1.35rem;
+    background: #fff;
+    overflow-y: auto;
+    flex: 1 1 auto;
+    max-height: min(68vh, calc(100vh - 12rem));
+    -webkit-overflow-scrolling: touch;
+}
+
+.El Alto-subsidiary-modal .modal-footer {
+    border-top: 1px solid var(--El Alto-border, #e2e8f0);
+    background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+    padding: 0.9rem 1.5rem;
+    gap: 0.65rem;
+    flex-shrink: 0;
+}
+
+.El Alto-subsidiary-modal-sections {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.El Alto-subsidiary-modal-block {
+    background: #f8fafc;
+    border: 1px solid var(--El Alto-border, #e2e8f0);
+    border-radius: 12px;
+    padding: 1rem 1.1rem 1.15rem;
+}
+
+.El Alto-subsidiary-modal-block-title {
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--El Alto-primary, #0d3b66);
+    margin: 0 0 0.9rem;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.El Alto-subsidiary-data-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.El Alto-subsidiary-data-grid .El Alto-form-group input[type="color"] {
+    height: 42px;
+    padding: 0.2rem;
+    cursor: pointer;
+}
+
+.El Alto-form-group-optional label {
+    color: #64748b;
+}
+
+.El Alto-subsidiary-company-field {
+    margin-bottom: 1rem;
+}
+
+.El Alto-subsidiary-edit-company {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin-bottom: 1rem;
+    padding: 0.55rem 0.75rem;
+    background: #fff;
+    border: 1px dashed var(--El Alto-border, #e2e8f0);
+    border-radius: 8px;
+}
+
+.El Alto-subsidiary-edit-company-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+}
+
+.El Alto-subsidiary-serial-form-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+
+.El Alto-subsidiary-serial-form-card {
+    background: #fff;
+    border: 1px solid var(--El Alto-border, #e2e8f0);
+    border-radius: 10px;
+    padding: 0.85rem 0.9rem;
+}
+
+.El Alto-subsidiary-serial-form-card-e {
+    border-left: 3px solid #3b82f6;
+}
+
+.El Alto-subsidiary-serial-form-card-services {
+    border-left: 3px solid #64748b;
+}
+
+.El Alto-subsidiary-serial-form-card-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    margin-bottom: 0.85rem;
+}
+
+.El Alto-subsidiary-serial-form-card-head h6 {
+    margin: 0;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.El Alto-subsidiary-serial-form-card-head p {
+    margin: 0.15rem 0 0;
+    font-size: 0.76rem;
+    color: #64748b;
+}
+
+.El Alto-subsidiary-serial-form-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: #eff6ff;
+    color: var(--El Alto-primary, #0d3b66);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 0.85rem;
+}
+
+.El Alto-subsidiary-serial-form-fields {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.El Alto-subsidiary-serial-form-fields-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.El Alto-subsidiary-serial-form-fields-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.El Alto-subsidiary-serial-form-card .El Alto-form-group label {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.8rem;
+    margin-bottom: 0.35rem;
+}
+
+.El Alto-doc-pill,
+.El Alto-service-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 4px;
+    font-size: 0.65rem;
+    font-weight: 800;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.El Alto-doc-pill-t { background: #dbeafe; color: #1d4ed8; }
+.El Alto-doc-pill-b { background: #dcfce7; color: #15803d; }
+.El Alto-doc-pill-f { background: #ffedd5; color: #c2410c; }
+.El Alto-service-pill-m { background: #ede9fe; color: #6d28d9; }
+.El Alto-service-pill-d { background: #d1fae5; color: #047857; }
+.El Alto-service-pill-c { background: #ffedd5; color: #c2410c; }
+.El Alto-service-pill-p { background: #e2e8f0; color: #475569; }
+
+.El Alto-subsidiary-serial-form-card .El Alto-form-control {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.88rem;
+    letter-spacing: 0.02em;
+}
+
+@media (max-width: 768px) {
+    .El Alto-subsidiary-data-grid,
+    .El Alto-subsidiary-serial-form-fields-3,
+    .El Alto-subsidiary-serial-form-fields-2 {
+        grid-template-columns: 1fr;
+    }
+
+    .El Alto-subsidiary-modal .modal-body {
+        max-height: calc(100vh - 11rem);
+    }
+}
+
+/* ---- GESTIÓN DE USUARIOS ---- */
+.El Alto-users-page .El Alto-users-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.El Alto-users-stat {
+    background: var(--El Alto-surface);
+    border: 1px solid var(--El Alto-border);
+    border-radius: var(--El Alto-radius);
+    padding: 1rem 1.15rem;
+    box-shadow: var(--El Alto-shadow-sm);
+}
+
+.El Alto-users-stat-value {
+    display: block;
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--El Alto-primary);
+    line-height: 1.1;
+}
+
+.El Alto-users-stat-label {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.82rem;
+    color: var(--El Alto-text-muted);
+}
+
+.El Alto-user-cell {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+}
+
+.El Alto-user-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #dbeafe 0%, #e0e7ff 100%);
+    color: var(--El Alto-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.85rem;
+    flex-shrink: 0;
+}
+
+.El Alto-table-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+}
+
+.El Alto-badge-primary {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+.El Alto-form-group-check {
+    display: flex;
+    align-items: flex-end;
+}
+
+.El Alto-checkbox-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--El Alto-text);
+}
+
+@media (max-width: 1200px) {
+    .El Alto-header-context {
+        display: none;
+    }
+}

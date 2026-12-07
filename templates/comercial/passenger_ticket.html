@@ -1,0 +1,95 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <title>Pasaje {{ ticket.code }}</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #efeae2; font-family: "Segoe UI", sans-serif; color: #1c1c1c; }
+        .ticket {
+            width: 380px;
+            margin: 24px auto;
+            background: #fff;
+            padding: 18px 18px 16px;
+            box-shadow: 0 16px 40px rgba(18, 32, 51, 0.12);
+        }
+        .brand {
+            text-align: center;
+            font-family: "Times New Roman", Times, serif;
+            font-size: 15px;
+            letter-spacing: 0.04em;
+            line-height: 1.25;
+            margin: 0;
+        }
+        .muted { text-align: center; font-size: 12px; line-height: 1.35; margin: 4px 0 0; }
+        .doc-title { text-align: center; margin: 12px 0 0; letter-spacing: 0.14em; font-size: 13px; }
+        .doc-code { text-align: center; margin: 2px 0 10px; font-size: 18px; letter-spacing: 0.06em; }
+        .rule { border: 0; border-top: 1px dashed #b7b7b7; margin: 8px 0; }
+        .row { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; margin: 3px 0; }
+        .row span { color: #666; }
+        .seat {
+            display: flex; justify-content: space-between; align-items: center;
+            margin: 8px 0; padding: 8px 10px; background: #f7f4ef; border-radius: 8px;
+        }
+        .seat b { font-size: 28px; }
+        .desc { font-size: 13px; margin: 8px 0; line-height: 1.4; }
+        .total { display: flex; justify-content: space-between; font-size: 16px; margin-top: 6px; }
+        .words { text-align: center; font-size: 11px; letter-spacing: 0.04em; margin: 8px 0 0; }
+        .status { text-align: center; font-size: 12px; margin-top: 8px; }
+        .print { text-align: center; margin: 16px 0; }
+        .print button { height: 40px; padding: 0 16px; }
+        @media print {
+            body { background: #fff; }
+            .ticket { box-shadow: none; margin: 0; }
+            .print { display: none; }
+        }
+    </style>
+</head>
+<body>
+<article class="ticket">
+    <h1 class="brand">{% if company %}{{ company.business_name }}{% else %}El Alto{% endif %}</h1>
+    {% if company and company.ruc %}<p class="muted">RUC {{ company.ruc }}</p>{% endif %}
+    {% if company and company.address %}<p class="muted">{{ company.address }}</p>{% endif %}
+    {% if contacts %}<p class="muted">{{ contacts|linebreaksbr }}</p>{% endif %}
+    <p class="doc-title">{% if ticket.order.type_document == 'F' %}FACTURA DE VENTA{% elif ticket.order.type_document == 'T' %}TICKET DE PASAJE{% else %}BOLETA DE VENTA{% endif %}</p>
+    <p class="doc-code">{{ ticket.code }}</p>
+    <hr class="rule">
+    <div class="row"><span>Emisión</span><b>{{ ticket.created_at|date:"d/m/Y" }}</b></div>
+    <div class="row"><span>Hora de viaje</span><b>{% if ticket.programming.truck_exit %}{{ ticket.programming.truck_exit|date:"H:i" }}{% else %}—{% endif %}</b></div>
+    <div class="row"><span>Hora de emisión</span><b>{{ ticket.created_at|date:"H:i" }}</b></div>
+    <div class="seat">
+        <div><span style="color:#666;font-size:12px">Asiento</span><br><b>{{ ticket.seat.cell.label }}</b></div>
+        <div style="text-align:right;font-size:13px">
+            {{ ticket.programming.departure_date|date:"d/m/Y" }}<br>
+            {% if ticket.programming.truck %}{{ ticket.programming.truck.license_plate }}{% endif %}
+        </div>
+    </div>
+    <div class="row"><span>Sucursal</span><b>{% if ticket.subsidiary %}{{ ticket.subsidiary.name }}{% elif ticket.programming.subsidiary %}{{ ticket.programming.subsidiary.name }}{% else %}—{% endif %}</b></div>
+    <div class="row"><span>Atendió</span><b>{{ attendant|default:"—" }}</b></div>
+    <div class="row"><span>Condición</span><b>Contado</b></div>
+    <hr class="rule">
+    {% if ticket.document_type == 'RUC' %}
+    <div class="row"><span>RUC</span><b>{{ ticket.document_number }}</b></div>
+    <div class="row"><span>Razón social</span><b>{% if ticket.order.client %}{{ ticket.order.client.names }}{% endif %}</b></div>
+    {% if client_address %}<div class="row"><span>Dirección</span><b>{{ client_address }}</b></div>{% endif %}
+    <div class="row"><span>Pasajero</span><b>{{ ticket.passenger_name }}</b></div>
+    {% else %}
+    <div class="row"><span>Cliente</span><b>{{ ticket.passenger_name }}</b></div>
+    <div class="row"><span>{{ ticket.document_type|default:"Documento" }}</span><b>{{ ticket.document_number }}</b></div>
+    {% endif %}
+    <p class="desc">
+        PASAJE {{ ticket.origin.name }} - {{ ticket.destination_name }}
+        · {{ ticket.programming.departure_date|date:"d/m/Y" }}
+        · asiento {{ ticket.seat.cell.label }}
+    </p>
+    <div class="row"><span>1 × S/ {{ ticket.price }}</span><b>S/ {{ ticket.price }}</b></div>
+    <div class="row"><span>Op. exonerada</span><b>S/ {{ ticket.price }}</b></div>
+    <div class="total"><span>Total</span><b>S/ {{ ticket.price }}</b></div>
+    <div class="row"><span>{{ payment_label|default:"Efectivo" }}</span><b>S/ {{ ticket.price }}</b></div>
+    <p class="words">SON: {{ amount_words }}</p>
+    <p class="status">{% if ticket.status == 'A' %}ANULADO{% else %}PAGADO{% endif %}</p>
+</article>
+<p class="print"><button onclick="window.print()">Imprimir</button></p>
+</body>
+</html>

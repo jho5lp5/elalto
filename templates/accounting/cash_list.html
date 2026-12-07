@@ -1,0 +1,357 @@
+{% extends 'home.html' %}
+{% block title %}Caja y movimientos{% endblock %}
+
+{% block body %}
+<style>
+    .rv-page,
+    .rv-cash-movements-panel,
+    #account-grid-list,
+    .rv-cash-movements {
+        max-width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+    }
+    .rv-cash-mobile-list { display: none; }
+    .rv-cash-desktop-table { display: block; }
+    .rv-cash-mobile-card {
+        background: #fff;
+        border: 1px solid #d7e0ea;
+        border-radius: 12px;
+        padding: 0.9rem 1rem;
+        margin-bottom: 0.75rem;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    }
+    .rv-cash-mobile-a { border-left: 4px solid #22c55e; }
+    .rv-cash-mobile-e { border-left: 4px solid #3b82f6; }
+    .rv-cash-mobile-s { border-left: 4px solid #f97316; }
+    .rv-cash-mobile-c { border-left: 4px solid #ef4444; }
+    .rv-cash-mobile-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-bottom: 0.45rem;
+    }
+    .rv-cash-mobile-amount { font-size: 1.05rem; font-family: Outfit, sans-serif; }
+    .rv-cash-mobile-desc {
+        font-weight: 700;
+        margin: 0 0 0.55rem;
+        word-break: break-word;
+        color: #243447;
+    }
+    .rv-cash-mobile-meta {
+        display: flex;
+        flex-direction: column;
+        gap: 0.28rem;
+        font-size: 0.82rem;
+        color: #6b7c8f;
+    }
+    .rv-cash-mobile-meta i { width: 1rem; text-align: center; margin-right: 0.25rem; }
+    .rv-cash-mobile-actions {
+        display: flex;
+        gap: 0.5rem;
+        margin-top: 0.75rem;
+        flex-wrap: wrap;
+    }
+    .rv-cash-mobile-actions .rv-btn { flex: 1 1 auto; min-height: 40px; }
+    .rv-cash-mobile-delete {
+        background: #fee2e2;
+        color: #991b1b;
+        border: 1px solid #fecaca;
+    }
+    @media (max-width: 991px) {
+        .rv-page { padding: 0.85rem 0.7rem 1.5rem !important; }
+        .rv-cash-desktop-table { display: none !important; }
+        .rv-cash-mobile-list { display: block !important; }
+        .rv-cash-movements-panel,
+        .rv-cash-table-card,
+        .rv-cash-table-wrap { overflow: visible !important; }
+        .rv-cash-kpi-row { grid-template-columns: 1fr 1fr !important; }
+        .rv-expense-summary-value { font-size: 1.05rem !important; }
+        .rv-cash-actions .rv-btn { width: 100%; }
+        .rv-cash-page-actions { width: 100%; }
+        .rv-cash-page-actions .rv-btn {
+            flex: 1 1 100%;
+            width: 100% !important;
+        }
+    }
+</style>
+<div class="rv-page">
+    <div class="rv-page-header">
+        <div>
+            <h1><i class="fas fa-cash-register"></i> Caja y movimientos</h1>
+            <p class="rv-page-subtitle">Aperturas, ingresos, gastos y cierres en un solo registro</p>
+        </div>
+        <div class="rv-page-actions rv-cash-page-actions">
+            <button type="button" class="rv-btn rv-btn-cash-secondary btn-new-cash">
+                <i class="fas fa-plus"></i> Nueva caja
+            </button>
+            <button type="button" class="rv-btn rv-btn-cash-secondary btn-open-cash">
+                <i class="fas fa-door-open"></i> Aperturar
+            </button>
+            <button type="button" class="rv-btn rv-btn-success" id="btn_expense">
+                <i class="fas fa-exchange-alt"></i> Registrar movimiento
+            </button>
+        </div>
+    </div>
+
+    <div class="rv-form-section rv-finance-toolbar">
+        <form class="rv-filter-bar" id="search-form" method="POST">
+            {% csrf_token %}
+            <div class="rv-cash-filters">
+                <div class="rv-form-group rv-cash-filter-cash">
+                    <label for="id-cash">Caja</label>
+                    <select class="rv-form-control" id="id-cash" name="cash" required>
+                        {% for c in only_cash_set %}
+                            <option value="{{ c.pk }}">{{ c.name }}</option>
+                        {% empty %}
+                            <option value="" disabled selected>Sin cajas registradas</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="rv-form-group rv-cash-filter-date">
+                    <label for="id-start-date">Fecha</label>
+                    <input type="date" class="rv-form-control" id="id-start-date" name="start-date" value="{{ formatdate }}">
+                </div>
+                <div class="rv-form-group rv-cash-filter-user">
+                    <label for="id-user">Usuario</label>
+                    <select class="rv-form-control" id="id-user" name="user" required>
+                        <option value="1">Todos</option>
+                        <option value="2">Solo mi usuario</option>
+                    </select>
+                </div>
+                <div class="rv-form-group rv-cash-filter-action">
+                    <label class="rv-cash-filter-action-label" for="btn-search">Buscar</label>
+                    <button type="submit" class="rv-btn rv-btn-search" id="btn-search">
+                        <i class="fas fa-search"></i> Buscar
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="rv-form-section rv-cash-movements-panel">
+        <div id="account-grid-list">
+            <div class="rv-cash-empty rv-cash-empty-initial">
+                <i class="fas fa-search"></i>
+                <p>Seleccione caja y fecha para ver los movimientos</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modal-cash" tabindex="-1" aria-hidden="true"></div>
+<div class="modal fade" id="modal-expense" tabindex="-1" aria-hidden="true" data-backdrop="static"></div>
+<div class="modal fade" id="modal-open-cash" tabindex="-1" aria-hidden="true">
+    {% include "accounting/cash_open_modal_form.html" %}
+</div>
+{% endblock %}
+
+{% block extrajs %}
+<script type="text/javascript">
+    function openCashModal() {
+        $.get('{% url "accounting:get_cash_form" %}', function (response) {
+            if (response.success) {
+                $('#modal-cash').html(response.grid);
+                $('#modal-cash').modal('show');
+            }
+        });
+    }
+
+    function openExpenseModal(pk) {
+        var cashId = $('#id-cash').val();
+        if (!cashId && !pk) {
+            toastr.warning('Seleccione o cree una caja primero');
+            return;
+        }
+        var params = { cash_id: cashId };
+        if (pk && (typeof pk === 'string' || typeof pk === 'number')) {
+            params.pk = pk;
+        }
+        $.get('{% url "accounting:modal_expense" %}', params, function (response) {
+            if (response.success) {
+                $('#modal-expense').html(response.grid);
+                $('#modal-expense').modal('show');
+            }
+        }).fail(function (jqXhr) {
+            toastr.error(jqXhr.responseJSON?.error || 'No se pudo abrir el formulario');
+        });
+    }
+
+    function cashCsrfToken() {
+        return $('#search-form input[name="csrfmiddlewaretoken"]').val()
+            || $('input[name="csrfmiddlewaretoken"]').first().val();
+    }
+
+    function reloadCashGrid(response) {
+        if (response.grid) {
+            $('#account-grid-list').html(response.grid);
+        }
+    }
+
+    $('.btn-new-cash').on('click', openCashModal);
+    $('#btn_expense').on('click', function () {
+        openExpenseModal();
+    });
+
+    $('.btn-open-cash').on('click', function () {
+        var selectedCash = $('#id-cash').val();
+        if (selectedCash) {
+            $('#id-select-cash').val(selectedCash);
+            $('#id-select-cash').trigger('change');
+        }
+        $('#modal-open-cash').modal('show');
+    });
+
+    $(document).on('submit', '#cash-modal-form', function (e) {
+        e.preventDefault();
+        var data = new FormData(this);
+        $('#btn-save-cash').prop('disabled', true);
+        $.ajax({
+            url: '{% url "accounting:new_entity" %}',
+            type: 'POST',
+            data: data,
+            cache: false,
+            processData: false,
+            contentType: false,
+            success: function (response) {
+                $('#btn-save-cash').prop('disabled', false);
+                toastr.success(response.message);
+                $('#modal-cash').modal('hide');
+                if (response.cash_id) {
+                    var exists = $('#id-cash option[value="' + response.cash_id + '"]').length;
+                    if (!exists) {
+                        $('#id-cash, #id-select-cash').append(
+                            '<option value="' + response.cash_id + '">' + response.cash_name + '</option>'
+                        );
+                    }
+                    $('#id-cash, #id-select-cash').val(response.cash_id);
+                }
+            },
+            error: function (jqXhr) {
+                $('#btn-save-cash').prop('disabled', false);
+                toastr.error(jqXhr.responseJSON?.error || 'Error al registrar la caja');
+            }
+        });
+    });
+
+    $('#search-form').submit(function (event) {
+        event.preventDefault();
+        var _data = new FormData(this);
+        $('#btn-search').prop('disabled', true);
+        $.ajax({
+            url: '{% url "accounting:get_cash_control_list" %}',
+            type: 'POST',
+            data: _data,
+            cache: false,
+            processData: false,
+            contentType: false,
+            success: function (response) {
+                $('#btn-search').prop('disabled', false);
+                reloadCashGrid(response);
+                toastr.success('Movimientos actualizados');
+            },
+            error: function (jqXhr) {
+                $('#btn-search').prop('disabled', false);
+                toastr.warning(jqXhr.responseJSON?.error || 'Sin movimientos para la fecha');
+                $('#account-grid-list').html(
+                    '<div class="rv-cash-empty"><i class="fas fa-inbox"></i><p>' +
+                    (jqXhr.responseJSON?.error || 'No hay movimientos') + '</p></div>'
+                );
+            }
+        });
+    });
+
+    $('#cash-form').submit(function (event) {
+        event.preventDefault();
+        var data = new FormData(this);
+        if (!$('#cash-date').val()) {
+            toastr.warning('Seleccione una fecha');
+            return;
+        }
+        var amount = $('#cash-amount').val();
+        if (amount === '' || amount === null || isNaN(parseFloat(amount))) {
+            toastr.warning('Ingrese el saldo de apertura');
+            return;
+        }
+        $('#btn-save').prop('disabled', true);
+        $.ajax({
+            url: '{% url "accounting:open_cash" %}',
+            type: 'POST',
+            data: data,
+            cache: false,
+            processData: false,
+            contentType: false,
+            success: function (response) {
+                $('#btn-save').prop('disabled', false);
+                $('#modal-open-cash').modal('hide');
+                toastr.success(response.message);
+                var openedCash = response.cash_id || $('#id-select-cash').val();
+                if (openedCash) {
+                    $('#id-cash').val(openedCash);
+                }
+                var openDate = response.transaction_date || $('#cash-date').val();
+                if (openDate) {
+                    $('#id-start-date').val(openDate);
+                }
+                $('#cash-amount').val('');
+                $('#search-form').trigger('submit');
+            },
+            error: function (jqXhr) {
+                $('#btn-save').prop('disabled', false);
+                toastr.error(jqXhr.responseJSON?.error || 'Error al aperturar');
+            }
+        });
+    });
+
+    $(document).on('click', '.cash-update', function () {
+        var _pk = $(this).attr('pk');
+        var _date = $(this).attr('date');
+        var _status = $(this).attr('status');
+        $.get('{% url "accounting:close_cash" %}', { pk: _pk, date: _date, status: _status }, function (response) {
+            toastr.success(response.message);
+            $('#search-form').trigger('submit');
+        }).fail(function (jqXhr) {
+            toastr.error(jqXhr.responseJSON?.error || 'Error al cerrar caja');
+        });
+    });
+
+    $(document).on('click', '.btn-edit-cash-flow', function () {
+        openExpenseModal($(this).data('pk'));
+    });
+
+    $(document).on('click', '.btn-delete-cash-flow', function () {
+        var pk = $(this).data('pk');
+        if (!pk) {
+            return;
+        }
+        if (!confirm('¿Eliminar este movimiento de caja? Esta acción no se puede deshacer.')) {
+            return;
+        }
+        var $btn = $(this);
+        $btn.prop('disabled', true);
+        $.ajax({
+            url: '{% url "accounting:delete_cash_flow" %}',
+            type: 'POST',
+            data: {
+                pk: pk,
+                cash: $('#id-cash').val(),
+                user: $('#id-user').val(),
+                csrfmiddlewaretoken: cashCsrfToken()
+            },
+            success: function (response) {
+                toastr.success(response.message);
+                if ($('#search-form').length) {
+                    $('#search-form').trigger('submit');
+                } else {
+                    reloadCashGrid(response);
+                }
+            },
+            error: function (jqXhr) {
+                $btn.prop('disabled', false);
+                toastr.error(jqXhr.responseJSON?.error || 'Error al eliminar el movimiento');
+            }
+        });
+    });
+</script>
+{% endblock %}

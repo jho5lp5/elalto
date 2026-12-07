@@ -1,0 +1,386 @@
+{% extends 'home.html' %}
+{% load static %}
+{% block title %}Rutas y destinos — El Alto{% endblock %}
+{% block body %}
+<link rel="stylesheet" href="{% static 'css/elalto-passenger.css' %}?v=camana11">
+<div class="rv-page">
+    <div class="rv-page-header">
+        <div>
+            <h1><i class="fas fa-route"></i> Rutas y destinos</h1>
+            <p class="rv-page-subtitle">
+                {% if subsidiary %}{{ subsidiary.name }}{% else %}Sin sede asignada{% endif %}
+                <span class="rv-pass-hero-dot">·</span> Gestión de rutas de pasajeros
+            </p>
+        </div>
+        <button type="button" class="rv-btn rv-btn-primary rv-btn-fit" id="btn-new-route">
+            <i class="fas fa-plus"></i> Nueva ruta
+        </button>
+    </div>
+
+    <div class="rv-plan-board" id="routes-board">
+        {% for route in routes %}
+        <article class="rv-pass-layout-card rv-route-card" id="route-card-{{ route.id }}">
+            <div class="rv-plan-card-body">
+                <div class="rv-route-card-header">
+                    <div class="rv-route-title-wrap">
+                        <span class="rv-route-icon"><i class="fas fa-map-signs"></i></span>
+                        <div>
+                            <strong class="rv-route-name">{{ route.display_name }}</strong>
+                            <p class="rv-route-meta">
+                                <i class="fas fa-map-marker-alt"></i> {{ route.origin.name }}
+                                <i class="fas fa-long-arrow-alt-right rv-pass-issued-arrow"></i>
+                                {{ route.destination.name }}
+                                <span class="rv-route-price-badge">S/ {{ route.default_price|floatformat:2 }}</span>
+                            </p>
+                        </div>
+                    </div>
+                    <span class="rv-pass-pill {% if route.is_active %}rv-route-active{% else %}rv-route-inactive{% endif %}">
+                        {% if route.is_active %}Activa{% else %}Inactiva{% endif %}
+                    </span>
+                </div>
+
+                {% if route.stops.all %}
+                <div class="rv-route-stops">
+                    <p class="rv-route-stops-title"><i class="fas fa-map-pin"></i> Paradas intermedias</p>
+                    <div class="rv-route-stops-list">
+                        {% for stop in route.stops.all %}
+                        <div class="rv-route-stop-item">
+                            <span class="rv-route-stop-order">{{ stop.order }}</span>
+                            <span class="rv-route-stop-name">{{ stop.display_name }}</span>
+                            <span class="rv-route-stop-price">S/ {{ stop.default_price|floatformat:2 }}</span>
+                            <div class="rv-route-stop-actions">
+                                <button type="button" class="rv-btn rv-btn-outline rv-btn-xs btn-edit-stop"
+                                        data-stop-id="{{ stop.id }}"
+                                        data-route-id="{{ route.id }}"
+                                        data-subsidiary-id="{{ stop.subsidiary_id }}"
+                                        data-price="{{ stop.default_price }}"
+                                        title="Editar parada">
+                                    <i class="fas fa-pen"></i>
+                                </button>
+                                <button type="button" class="rv-btn rv-btn-xs btn-delete-stop"
+                                        data-stop-id="{{ stop.id }}"
+                                        title="Eliminar parada">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% else %}
+                <p class="rv-route-no-stops"><i class="fas fa-info-circle"></i> Sin paradas intermedias</p>
+                {% endif %}
+            </div>
+
+            <div class="rv-plan-card-actions">
+                <button type="button" class="rv-btn rv-btn-primary btn-edit-route"
+                        data-route-id="{{ route.id }}"
+                        data-destination-id="{{ route.destination_id }}"
+                        data-price="{{ route.default_price }}">
+                    <i class="fas fa-pen"></i> Editar
+                </button>
+                <button type="button" class="rv-btn rv-btn-outline btn-add-stop"
+                        data-route-id="{{ route.id }}">
+                    <i class="fas fa-map-pin"></i> Añadir parada
+                </button>
+                <button type="button" class="rv-btn rv-btn-outline btn-toggle-route"
+                        data-route-id="{{ route.id }}"
+                        data-active="{{ route.is_active|yesno:'1,0' }}">
+                    {% if route.is_active %}
+                    <i class="fas fa-toggle-on"></i> Desactivar
+                    {% else %}
+                    <i class="fas fa-toggle-off"></i> Activar
+                    {% endif %}
+                </button>
+            </div>
+        </article>
+        {% empty %}
+        <div class="rv-pass-empty" id="routes-empty">
+            <i class="fas fa-route" style="font-size:2.5rem; opacity:.35; display:block; margin-bottom:.6rem;"></i>
+            <p>No hay rutas registradas desde esta sede.</p>
+            <p>Cree la primera con el botón <strong>Nueva ruta</strong>.</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+{# ── Modal Ruta ────────────────────────────────────────────────── #}
+<div class="modal fade" id="modal-route" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content rv-modal">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modal-route-title"><i class="fas fa-route"></i> Nueva ruta</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="route-id" value="">
+                <div class="rv-form-group rv-form-group-required">
+                    <label for="route-destination">Destino final</label>
+                    <div class="rv-e-input-wrap">
+                        <i class="fas fa-flag-checkered rv-e-input-icon"></i>
+                        <select id="route-destination" class="rv-form-control rv-e-input-pad" required>
+                            <option value="">Seleccione sede destino</option>
+                            {% for s in subsidiaries %}
+                            {% if subsidiary and s.id != subsidiary.id %}
+                            <option value="{{ s.id }}">{{ s.name }}</option>
+                            {% endif %}
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="rv-form-group">
+                    <label for="route-name">Nombre personalizado <span class="rv-prog-optional">(opcional)</span></label>
+                    <div class="rv-e-input-wrap">
+                        <i class="fas fa-tag rv-e-input-icon"></i>
+                        <input id="route-name" class="rv-form-control rv-e-input-pad" type="text"
+                               maxlength="120" placeholder="Ej: Ruta Camaná – Arequipa">
+                    </div>
+                    <small class="rv-field-hint">Si está vacío se muestra «Origen → Destino».</small>
+                </div>
+                <div class="rv-form-group">
+                    <label for="route-price">Precio base (S/)</label>
+                    <div class="rv-e-input-wrap">
+                        <i class="fas fa-money-bill-wave rv-e-input-icon"></i>
+                        <input id="route-price" class="rv-form-control rv-e-input-pad" type="number"
+                               min="0" step="0.01" value="0.00" placeholder="0.00">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="rv-btn rv-btn-outline" data-dismiss="modal">Cancelar</button>
+                <button type="button" class="rv-btn rv-btn-primary" id="btn-save-route">
+                    <i class="fas fa-save"></i> Guardar ruta
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ── Modal Parada ──────────────────────────────────────────────── #}
+<div class="modal fade" id="modal-stop" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content rv-modal">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modal-stop-title"><i class="fas fa-map-pin"></i> Añadir parada</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="stop-id" value="">
+                <input type="hidden" id="stop-route-id" value="">
+                <div class="rv-form-group">
+                    <label for="stop-name">Nombre de la parada</label>
+                    <div class="rv-e-input-wrap">
+                        <i class="fas fa-map-pin rv-e-input-icon"></i>
+                        <input id="stop-name" class="rv-form-control rv-e-input-pad" type="text"
+                               maxlength="120" placeholder="Ej: Km 48, La Joya, Repartición…" autocomplete="off">
+                    </div>
+                </div>
+                <div class="rv-form-group">
+                    <label for="stop-price">Precio (S/)</label>
+                    <div class="rv-e-input-wrap">
+                        <i class="fas fa-money-bill-wave rv-e-input-icon"></i>
+                        <input id="stop-price" class="rv-form-control rv-e-input-pad" type="number"
+                               min="0" step="0.01" placeholder="0.00">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="rv-btn rv-btn-outline" data-dismiss="modal">Cancelar</button>
+                <button type="button" class="rv-btn rv-btn-primary" id="btn-save-stop">
+                    <i class="fas fa-save"></i> Guardar parada
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.rv-route-card { min-width: 280px; }
+.rv-route-card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; margin-bottom: .75rem; }
+.rv-route-title-wrap { display: flex; align-items: flex-start; gap: .6rem; }
+.rv-route-icon { font-size: 1.3rem; color: var(--rv-primary, #0d3b66); margin-top: .1rem; flex-shrink: 0; }
+.rv-route-name { display: block; font-size: 1rem; font-weight: 600; color: var(--rv-dark, #1a2238); }
+.rv-route-meta { margin: .15rem 0 0; font-size: .82rem; color: #5a6a7e; display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.rv-route-price-badge { background: #e8f4fd; color: #0d3b66; border-radius: 999px; padding: .1rem .55rem; font-size: .78rem; font-weight: 600; margin-left: .2rem; }
+.rv-route-active { background: #d4edda; color: #155724; }
+.rv-route-inactive { background: #f8d7da; color: #721c24; }
+.rv-route-stops { margin-top: .75rem; border-top: 1px solid #eef0f3; padding-top: .6rem; }
+.rv-route-stops-title { font-size: .78rem; font-weight: 600; color: #5a6a7e; text-transform: uppercase; letter-spacing: .04em; margin-bottom: .4rem; }
+.rv-route-stops-title i { margin-right: .3rem; }
+.rv-route-stops-list { display: flex; flex-direction: column; gap: .3rem; }
+.rv-route-stop-item { display: flex; align-items: center; gap: .5rem; background: #f8f9fb; border-radius: 6px; padding: .3rem .55rem; }
+.rv-route-stop-order { background: #0d3b66; color: #fff; border-radius: 50%; width: 1.3rem; height: 1.3rem; display: flex; align-items: center; justify-content: center; font-size: .7rem; font-weight: 700; flex-shrink: 0; }
+.rv-route-stop-name { flex: 1; font-size: .84rem; color: #1a2238; }
+.rv-route-stop-price { font-size: .8rem; color: #5a6a7e; white-space: nowrap; }
+.rv-route-stop-actions { display: flex; gap: .25rem; margin-left: .25rem; }
+.rv-btn-xs { padding: .18rem .45rem; font-size: .75rem; border-radius: 5px; }
+.rv-route-no-stops { font-size: .82rem; color: #aaa; margin: .6rem 0 0; }
+.rv-route-no-stops i { margin-right: .3rem; }
+</style>
+{% endblock %}
+
+{% block extrajs %}
+{{ routes_json|json_script:"routes-json" }}
+{{ stops_json|json_script:"stops-json" }}
+<script>
+(function () {
+    var ROUTE_DATA = JSON.parse(document.getElementById('routes-json').textContent);
+    var STOP_DATA  = JSON.parse(document.getElementById('stops-json').textContent);
+
+    function getCsrf() {
+        var el = document.cookie.split(';').map(function (c) { return c.trim(); })
+            .find(function (c) { return c.startsWith('csrftoken='); });
+        return el ? el.split('=')[1] : '';
+    }
+
+    function toast(ok, msg) {
+        if (window.toastr) ok ? toastr.success(msg) : toastr.error(msg);
+        else alert(msg);
+    }
+
+    async function post(url, body) {
+        var res = await fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrf() },
+            body: JSON.stringify(body),
+        });
+        var data = await res.json();
+        if (!data.success) throw new Error(data.message || 'Error al guardar.');
+        return data;
+    }
+
+    /* ── Nueva ruta ──────────────────────────────────── */
+    document.getElementById('btn-new-route').addEventListener('click', function () {
+        document.getElementById('route-id').value = '';
+        document.getElementById('route-destination').value = '';
+        document.getElementById('route-name').value = '';
+        document.getElementById('route-price').value = '0.00';
+        document.getElementById('modal-route-title').innerHTML = '<i class="fas fa-route"></i> Nueva ruta';
+        $('#modal-route').modal('show');
+    });
+
+    /* ── Editar ruta ─────────────────────────────────── */
+    document.querySelectorAll('.btn-edit-route').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var rid = this.dataset.routeId;
+            var d = ROUTE_DATA[rid] || {};
+            document.getElementById('route-id').value = rid;
+            document.getElementById('route-destination').value = d.destination_id || '';
+            document.getElementById('route-name').value = d.name || '';
+            document.getElementById('route-price').value = parseFloat(d.price || 0).toFixed(2);
+            document.getElementById('modal-route-title').innerHTML = '<i class="fas fa-pen"></i> Editar ruta';
+            $('#modal-route').modal('show');
+        });
+    });
+
+    /* ── Guardar ruta ────────────────────────────────── */
+    document.getElementById('btn-save-route').addEventListener('click', async function () {
+        var destId = document.getElementById('route-destination').value;
+        if (!destId) { toast(false, 'Seleccione el destino de la ruta.'); return; }
+        var routeId = document.getElementById('route-id').value;
+        var btn = this;
+        btn.disabled = true;
+        try {
+            var data = await post('{% url "comercial:route_save" %}', {
+                route_id: routeId ? parseInt(routeId) : null,
+                destination_id: parseInt(destId),
+                name: document.getElementById('route-name').value.trim(),
+                default_price: parseFloat(document.getElementById('route-price').value || 0),
+            });
+            toast(true, data.message);
+            $('#modal-route').modal('hide');
+            setTimeout(function () { location.reload(); }, 500);
+        } catch (e) {
+            toast(false, e.message);
+            btn.disabled = false;
+        }
+    });
+
+    /* ── Toggle ruta ─────────────────────────────────── */
+    document.querySelectorAll('.btn-toggle-route').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+            var routeId = this.dataset.routeId;
+            var url = '/comercial/rutas/' + routeId + '/toggle/';
+            try {
+                var data = await post(url, {});
+                toast(true, data.is_active ? 'Ruta activada.' : 'Ruta desactivada.');
+                setTimeout(function () { location.reload(); }, 500);
+            } catch (e) {
+                toast(false, e.message);
+            }
+        });
+    });
+
+    /* ── Añadir parada ───────────────────────────────── */
+    document.querySelectorAll('.btn-add-stop').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            document.getElementById('stop-id').value = '';
+            document.getElementById('stop-route-id').value = this.dataset.routeId;
+            document.getElementById('stop-name').value = '';
+            document.getElementById('stop-price').value = '';
+            document.getElementById('modal-stop-title').innerHTML = '<i class="fas fa-map-pin"></i> Añadir parada';
+            $('#modal-stop').modal('show');
+        });
+    });
+
+    /* ── Editar parada ───────────────────────────────── */
+    document.querySelectorAll('.btn-edit-stop').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var sid = this.dataset.stopId;
+            var d = STOP_DATA[sid] || {};
+            document.getElementById('stop-id').value = sid;
+            document.getElementById('stop-route-id').value = d.route_id || '';
+            document.getElementById('stop-name').value = d.name || '';
+            document.getElementById('stop-price').value = parseFloat(d.price || 0).toFixed(2);
+            document.getElementById('modal-stop-title').innerHTML = '<i class="fas fa-pen"></i> Editar parada';
+            $('#modal-stop').modal('show');
+        });
+    });
+
+    /* ── Guardar parada ──────────────────────────────── */
+    document.getElementById('btn-save-stop').addEventListener('click', async function () {
+        var name = document.getElementById('stop-name').value.trim();
+        if (!name) { toast(false, 'Escriba el nombre de la parada.'); return; }
+        var stopId = document.getElementById('stop-id').value;
+        var btn = this;
+        btn.disabled = true;
+        try {
+            var data = await post('{% url "comercial:stop_save" %}', {
+                stop_id: stopId ? parseInt(stopId) : null,
+                route_id: parseInt(document.getElementById('stop-route-id').value),
+                name: name,
+                default_price: parseFloat(document.getElementById('stop-price').value || 0),
+            });
+            toast(true, data.message);
+            $('#modal-stop').modal('hide');
+            setTimeout(function () { location.reload(); }, 500);
+        } catch (e) {
+            toast(false, e.message);
+            btn.disabled = false;
+        }
+    });
+
+    /* ── Eliminar parada ─────────────────────────────── */
+    document.querySelectorAll('.btn-delete-stop').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+            var sid = this.dataset.stopId;
+            var d = STOP_DATA[sid] || {};
+            if (!confirm('¿Eliminar la parada «' + (d.name || '') + '»?')) return;
+            try {
+                var url = '/comercial/rutas/parada/' + sid + '/eliminar/';
+                await post(url, {});
+                toast(true, 'Parada eliminada.');
+                setTimeout(function () { location.reload(); }, 400);
+            } catch (e) {
+                toast(false, e.message);
+            }
+        });
+    });
+})();
+</script>
+{% endblock %}

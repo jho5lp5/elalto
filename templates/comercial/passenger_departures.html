@@ -1,0 +1,71 @@
+{% extends 'home.html' %}
+{% load static %}
+{% block title %}Emisión de pasajes — El Alto{% endblock %}
+{% block body %}
+<link rel="stylesheet" href="{% static 'css/elalto-passenger.css' %}?v=camana10">
+<div class="rv-page rv-guide-page rv-pass rv-pass-departures">
+    <header class="rv-guide-hero rv-pass-hero">
+        <div class="rv-guide-hero-text rv-guide-hero-text--center">
+            <h1><i class="fas fa-ticket-alt"></i> Emisión de pasajes</h1>
+            <p>Salidas del día · venta de asientos por unidad</p>
+        </div>
+        <div class="rv-guide-hero-actions rv-pass-hero-actions">
+            <form method="get" class="rv-pass-date">
+                <label for="trip-date">Fecha de salida</label>
+                <input type="date" id="trip-date" name="date" class="rv-form-control" value="{{ search_date|date:'Y-m-d' }}" onchange="this.form.submit()">
+            </form>
+        </div>
+    </header>
+
+    {% if rows %}
+    <div class="rv-pass-trip-grid">
+        {% for row in rows %}
+        {% with p=row.programming %}
+        <article class="rv-guide-card rv-pass-trip-card">
+            <div class="rv-pass-trip-card-head">
+                <div class="rv-pass-trip-plate">
+                    <i class="fas fa-bus"></i>
+                    <strong>{% if p.truck %}{{ p.truck.license_plate }}{% else %}Sin unidad{% endif %}</strong>
+                </div>
+                <span class="rv-pass-trip-time">
+                    <i class="fas fa-clock"></i>
+                    {% if p.truck_exit %}{{ p.truck_exit|date:"H:i" }}{% else %}Sin hora{% endif %}
+                </span>
+            </div>
+            <p class="rv-pass-trip-route">
+                <i class="fas fa-map-marker-alt"></i>
+                {% if p.subsidiary %}{{ p.subsidiary.name }}{% else %}Sin sede{% endif %}
+            </p>
+            <p class="rv-pass-trip-driver">
+                <i class="fas fa-user-tie"></i>
+                {{ p.support_pilot|default:"Sin conductor" }}
+            </p>
+            <div class="rv-pass-stats">
+                <span class="rv-pass-chip rv-pass-chip-free">{{ row.free }} libres</span>
+                <span class="rv-pass-chip rv-pass-chip-sold">{{ row.sold }} vendidos</span>
+                <span class="rv-pass-chip rv-pass-chip-hold">{{ row.reserved }} reservas</span>
+            </div>
+            <div class="rv-pass-trip-actions">
+                {% if row.has_layout %}
+                <a class="rv-btn rv-btn-primary" href="{% url 'comercial:passenger_board' p.id %}">
+                    <i class="fas fa-th"></i> Abrir croquis
+                </a>
+                {% else %}
+                <span class="rv-pass-trip-note">
+                    <i class="fas fa-triangle-exclamation"></i>
+                    Asigne un croquis a la unidad.
+                </span>
+                {% endif %}
+            </div>
+        </article>
+        {% endwith %}
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="rv-pass-empty">
+        <p>No hay programaciones de pasajeros para esta fecha.</p>
+        <p>Créelas en Programación de viajes con el servicio <strong>Pasajeros</strong> y una unidad que tenga croquis.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

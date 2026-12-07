@@ -1,0 +1,181 @@
+{% load app_filters %}
+<div class="rv-cm">
+    <header class="rv-cm-head">
+        <div class="rv-cm-head-copy">
+            <p class="rv-cm-kicker">Movimientos de caja</p>
+            <h2>{{ period_label }}</h2>
+            <p class="rv-cm-scope">{{ scope_label }}</p>
+        </div>
+        <div class="rv-cm-head-tools">
+            {% if cash_flow_set %}
+            <span class="rv-cm-count" id="cash-report-count">{{ movement_count }} movimiento{{ movement_count|pluralize }}</span>
+            <div class="rv-cm-search rv-cash-report-no-print">
+                <i class="fas fa-search"></i>
+                <input type="search" id="cash-report-search" placeholder="Buscar en el listado" autocomplete="off">
+            </div>
+            <button type="button" class="rv-btn rv-btn-outline rv-btn-sm rv-cash-report-no-print" id="btn-cash-report-print" title="Imprimir">
+                <i class="fas fa-print"></i><span>Imprimir</span>
+            </button>
+            <button type="button" class="rv-btn rv-btn-outline rv-btn-sm rv-cash-report-no-print" id="btn-cash-report-export" title="Exportar Excel">
+                <i class="fas fa-file-excel"></i><span>Excel</span>
+            </button>
+            {% else %}
+            <span class="rv-cm-count">Sin movimientos</span>
+            {% endif %}
+        </div>
+    </header>
+
+    {% if cash_flow_set %}
+    <div class="rv-cm-sheet">
+        <table class="rv-cm-table" id="cash-report-table">
+            <thead>
+                <tr>
+                    <th>Fecha</th>
+                    <th>Caja</th>
+                    <th>Detalle</th>
+                    <th>Pago</th>
+                    <th>Usuario</th>
+                    <th class="num">Monto</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in cash_flow_set %}
+                    {% ifchanged c.transaction_date %}
+                    <tr class="rv-cm-day noExl">
+                        <td colspan="6">{{ c.transaction_date|date:"l, d/m/Y" }}</td>
+                    </tr>
+                    {% endifchanged %}
+                    <tr class="rv-cm-row rv-cm-{{ c.flow_direction }}" data-flow="{{ c.flow_direction }}" data-amount="{{ c.total|decimal_dot:2 }}">
+                        <td class="rv-cm-date" data-label="Fecha">{{ c.transaction_date|date:"d/m/Y" }}</td>
+                        <td data-label="Caja">
+                            <span class="rv-cm-stack">
+                                <strong>{{ c.cash.name|default:"—" }}</strong>
+                                <small>{{ c.cash.subsidiary.name|default:"Sin sede" }}</small>
+                            </span>
+                        </td>
+                        <td data-label="Detalle">
+                            <span class="rv-cm-detail">
+                                <span class="rv-cash-type-badge rv-cash-type-{{ c.type|lower }}">{{ c.get_type_display }}</span>
+                                <span class="rv-cm-desc">{{ c.description|default:"—"|upper }}</span>
+                                {% if c.reference_label and c.reference_label != "—" %}
+                                <small>{{ c.reference_label }}</small>
+                                {% endif %}
+                            </span>
+                        </td>
+                        <td data-label="Pago">{% if c.payment_method %}{{ c.get_payment_method_display }}{% else %}—{% endif %}</td>
+                        <td data-label="Usuario">{{ c.user_label }}</td>
+                        <td class="num rv-cm-amount" data-label="Monto">
+                            {% if c.flow_direction == 'out' %}
+                                <span class="rv-amount-out">− S/ {{ c.total|decimal_dot:2 }}</span>
+                            {% elif c.flow_direction == 'in' %}
+                                <span class="rv-amount-in">+ S/ {{ c.total|decimal_dot:2 }}</span>
+                            {% else %}
+                                <span class="rv-amount-base">S/ {{ c.total|decimal_dot:2 }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+                <tr class="rv-cm-total-row">
+                    <td colspan="6">
+                        <div class="rv-cm-total">
+                            <div class="rv-cm-total-main">
+                                <span>Total</span>
+                                <strong id="cash-report-foot-net" class="{% if net_total < 0 %}is-neg{% endif %}">
+                                    {% if net_total < 0 %}− {% endif %}S/ {{ net_abs|decimal_dot:2 }}
+                                </strong>
+                            </div>
+                            <div class="rv-cm-total-parts">
+                                <span>Entradas <b id="cash-report-foot-in" class="in">S/ {{ entries_total|decimal_dot:2 }}</b></span>
+                                <span>Salidas <b id="cash-report-foot-out" class="out">S/ {{ exits_total|decimal_dot:2 }}</b></span>
+                                <span id="cash-report-foot-count">{{ movement_count }} movimiento{{ movement_count|pluralize }}</span>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="rv-report-empty">
+        <i class="fas fa-inbox"></i>
+        <p>No hay movimientos para <strong>{{ scope_label }}</strong> entre el {{ period_label }}.</p>
+    </div>
+    {% endif %}
+
+    <p class="rv-cm-note">Generado el {{ generated_at }} por {{ generated_by }}. El total es entradas menos salidas.</p>
+</div>
+
+<script type="text/javascript">
+(function () {
+    function money(value) {
+        var negative = value < -0.0000001;
+        var amount = Math.abs(Math.round(value * 100) / 100).toFixed(2);
+        return (negative ? '− S/ ' : 'S/ ') + amount;
+    }
+
+    function refreshList() {
+        var q = ($('#cash-report-search').val() || '').toLowerCase().trim();
+        var entries = 0;
+        var exits = 0;
+        var count = 0;
+        $('#cash-report-table tbody tr.rv-cm-row').each(function () {
+            var $row = $(this);
+            var visible = !q || $row.text().toLowerCase().indexOf(q) > -1;
+            $row.toggleClass('rv-cm-hidden', !visible);
+            if (!visible) {
+                return;
+            }
+            count += 1;
+            var amount = parseFloat($row.attr('data-amount'));
+            if (isNaN(amount)) {
+                amount = 0;
+            }
+            if ($row.attr('data-flow') === 'out') {
+                exits += amount;
+            } else if ($row.attr('data-flow') === 'in') {
+                entries += amount;
+            }
+        });
+        $('#cash-report-table tbody tr.rv-cm-day').each(function () {
+            var $day = $(this);
+            var hasVisible = false;
+            var $next = $day.next();
+            while ($next.length && !$next.hasClass('rv-cm-day') && !$next.hasClass('rv-cm-total-row')) {
+                if ($next.hasClass('rv-cm-row') && !$next.hasClass('rv-cm-hidden')) {
+                    hasVisible = true;
+                    break;
+                }
+                $next = $next.next();
+            }
+            $day.toggleClass('rv-cm-hidden', !!q && !hasVisible);
+        });
+        var net = entries - exits;
+        $('#cash-report-foot-in').text(money(entries).replace('− ', ''));
+        $('#cash-report-foot-out').text(money(exits).replace('− ', ''));
+        var $net = $('#cash-report-foot-net');
+        $net.text(money(net));
+        $net.toggleClass('is-neg', net < 0);
+        var label = count + (count === 1 ? ' movimiento' : ' movimientos');
+        $('#cash-report-count').text(label);
+        $('#cash-report-foot-count').text(label);
+    }
+
+    $('#cash-report-search').on('input', refreshList);
+
+    $('#btn-cash-report-export').on('click', function () {
+        if ($.fn.table2excel) {
+            $('#cash-report-table').table2excel({
+                exclude: '.noExl',
+                name: 'Movimientos de caja',
+                filename: '{{ excel_filename|escapejs }}',
+                fileext: '.xls',
+                preserveColors: true
+            });
+        }
+    });
+
+    $('#btn-cash-report-print').on('click', function () {
+        window.print();
+    });
+})();
+</script>
