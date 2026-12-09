@@ -1,0 +1,250 @@
+{% load app_filters %}
+<div class="rv-report-output rv-general-report">
+    <div class="rv-report-toolbar">
+        <div class="rv-report-toolbar-left">
+            <span class="rv-report-count" id="report-visible-count">{{ count|add:recaudo_count }} registro(s)</span>
+            <span class="rv-report-period">{{ f1 }} — {{ f2 }}</span>
+        </div>
+        <div class="rv-report-toolbar-right">
+            <div class="rv-report-search-inline">
+                <i class="fas fa-search"></i>
+                <input type="text" id="report-inline-search" class="rv-form-control" placeholder="Filtrar en tabla..." autocomplete="off">
+            </div>
+            <a href="{% url 'comercial:print_report_general_commodity' f1 f2 t w d %}" class="rv-btn rv-btn-outline rv-btn-sm" target="_blank" title="Descargar PDF">
+                <i class="fas fa-file-pdf"></i> PDF
+            </a>
+            <button type="button" class="rv-btn rv-btn-outline rv-btn-sm" id="btn-export-excel" title="Exportar Excel">
+                <i class="fas fa-file-excel"></i> Excel
+            </button>
+        </div>
+    </div>
+
+    <div class="rv-general-summary">
+        <div class="rv-general-summary-card">
+            <span class="rv-general-summary-label">Encomiendas</span>
+            <strong class="rv-general-summary-value">{{ count }}</strong>
+            <small>Emitidas por la sede</small>
+        </div>
+        <div class="rv-general-summary-card">
+            <span class="rv-general-summary-label">Contado</span>
+            <strong class="rv-general-summary-value in">S/ {{ total_cash }}</strong>
+            <small>Total contado encomiendas</small>
+        </div>
+        <div class="rv-general-summary-card">
+            <span class="rv-general-summary-label">Pago destino</span>
+            <strong class="rv-general-summary-value out">S/ {{ total_destination }}</strong>
+            <small>Total pago destino encomiendas</small>
+        </div>
+        <div class="rv-general-summary-card is-accent">
+            <span class="rv-general-summary-label">Recaudos</span>
+            <strong class="rv-general-summary-value">S/ {{ recaudo_total }}</strong>
+            <small>{{ recaudo_count }} cobro(s) de otras sucursales</small>
+        </div>
+    </div>
+
+    <div class="rv-general-section">
+        <div class="rv-general-section-head">
+            <div class="rv-general-section-title">
+                <span class="rv-general-section-icon"><i class="fas fa-box"></i></span>
+                <div>
+                    <h3>Encomiendas de la sede</h3>
+                    <p>Movimientos emitidos por {{ subsidiary.name }} en el periodo</p>
+                </div>
+            </div>
+            <span class="rv-general-section-badge">{{ count }} registro(s)</span>
+        </div>
+
+        <div class="rv-table-wrap rv-report-table-wrap">
+            <table class="rv-table rv-report-table rv-report-filterable rv-general-table" id="report-services-table">
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Orden Servicio</th>
+                        <th>Comprobante</th>
+                        <th>Remitente</th>
+                        <th>Destinatario</th>
+                        <th>Detalle</th>
+                        <th>Importe</th>
+                        <th>Destino</th>
+                        <th>Usuario</th>
+                        <th>Estado</th>
+                        <th class="noExl">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for o in order_set %}
+                    <tr data-id="{{ o.id }}" class="{% if o.status == 'A' %}rv-report-row-cancelled{% elif o.type_commodity_destiny %}rv-report-row-exchange{% endif %}"
+                        data-date="{{ o.transfer_date|date:'d/m/Y' }}"
+                        data-doc="{{ o.order_service_number }} {% if o.type_document == 'F' or o.type_document == 'B' %}{{ o.serial }}-{{ o.correlative_sale }}{% endif %}"
+                        data-sender="{{ o.item_action_sender.0.client_names|default:'—'|upper }}"
+                        data-addressee="{% if o.type_commodity_destiny %}CANJE{% else %}{{ o.item_action_addressee.0.client_names|default:'—'|upper }}{% endif %}"
+                        data-detail="{% if o.item_detail_order %}{{ o.item_detail_order.0.description|upper }}{% else %}—{% endif %}"
+                        data-destiny="{{ o.destiny_label|default:'—' }}"
+                        data-user="{{ o.user|default:'—'|upper }}"
+                        data-total="{{ o.total }}"
+                        data-status="{{ o.status_label }}"
+                        data-payment="{{ o.way_to_pay_label|title }}">
+                        <td class="rv-report-date">
+                            <span>{{ o.transfer_date|date:"d/m/Y" }}</span>
+                            <small class="rv-report-date-transfer">Traslado: {{ o.transfer_date|date:"d/m/Y"|default:"—" }}</small>
+                        </td>
+                        <td><span class="rv-report-doc">{{ o.order_service_number }}</span></td>
+                        <td>
+                            {% if o.type_document == 'F' or o.type_document == 'B' %}
+                                <span class="rv-report-doc">{{ o.serial }}-{{ o.correlative_sale }}</span>
+                                <small class="rv-report-doc-type">{{ o.type_document_label }}</small>
+                            {% else %}—{% endif %}
+                        </td>
+                        <td>{{ o.item_action_sender.0.client_names|default:"—"|upper }}</td>
+                        <td>
+                            {% if o.type_commodity_destiny %}
+                                <span class="rv-report-tag rv-report-tag-warn">Canje</span>
+                            {% else %}
+                                {{ o.item_action_addressee.0.client_names|default:"—"|upper }}
+                            {% endif %}
+                        </td>
+                        <td class="rv-report-detail">
+                            {% if o.item_detail_order %}
+                                <span>{{ o.item_detail_order.0.description|upper }}</span>
+                                {% if not o.type_commodity_destiny %}
+                                    <small>Cant. {{ o.item_detail_order.0.quantity|floatformat:0 }}</small>
+                                {% endif %}
+                            {% else %}—{% endif %}
+                        </td>
+                        <td class="rv-report-amount">
+                            {% if o.status != 'A' and not o.type_commodity_destiny %}
+                                <strong>S/ {{ o.total }}</strong>
+                                <small class="rv-report-pay rv-report-pay-{{ o.way_to_pay|lower }}">{{ o.way_to_pay_label|title }}</small>
+                            {% else %}—{% endif %}
+                        </td>
+                        <td><span class="rv-report-dest">{{ o.destiny_label|default:"—" }}</span></td>
+                        <td class="rv-report-user">{{ o.user|default:"—"|upper }}</td>
+                        <td>
+                            {% if o.status == 'A' %}
+                                <span class="rv-report-status rv-report-status-cancelled">Anulado</span>
+                            {% elif o.status == 'P' %}
+                                <span class="rv-report-status rv-report-status-pending">Pendiente</span>
+                            {% elif o.status == 'S' or o.status == 'T' or o.status == 'C' %}
+                                <span class="rv-report-status rv-report-status-done">Completado</span>
+                            {% else %}
+                                <span class="rv-report-status">{{ o.status_label }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="rv-report-actions noExl">
+                            <button type="button" class="rv-report-action-btn btn-report-detail" title="Ver detalle">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="11" class="text-center py-4 text-muted">No hay encomiendas emitidas en este periodo.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="rv-general-totals">
+            <div class="rv-general-totals-item">
+                <span class="rv-general-totals-label">Al contado</span>
+                <strong class="rv-general-totals-value in">S/ {{ total_cash }}</strong>
+            </div>
+            <div class="rv-general-totals-item">
+                <span class="rv-general-totals-label">Pago destino</span>
+                <strong class="rv-general-totals-value out">S/ {{ total_destination }}</strong>
+            </div>
+            <div class="rv-general-totals-item is-total">
+                <span class="rv-general-totals-label">Total general</span>
+                <strong class="rv-general-totals-value">S/ {{ total_general }}</strong>
+            </div>
+        </div>
+    </div>
+
+    <div class="rv-general-section rv-general-section-recaudo">
+        <div class="rv-general-section-head">
+            <div class="rv-general-section-title">
+                <span class="rv-general-section-icon is-recaudo"><i class="fas fa-hand-holding-usd"></i></span>
+                <div>
+                    <h3>Recaudos</h3>
+                    <p>Cobros realizados en {{ subsidiary.name }} por encomiendas emitidas en otras sucursales</p>
+                </div>
+            </div>
+            <div class="rv-general-section-meta">
+                <span class="rv-general-section-badge">{{ recaudo_count }} cobro(s)</span>
+                <span class="rv-general-section-total">Total recaudos: <strong>S/ {{ recaudo_total }}</strong></span>
+            </div>
+        </div>
+
+        <div class="rv-table-wrap rv-report-table-wrap">
+            <table class="rv-table rv-report-table rv-report-filterable rv-general-table" id="report-recaudos-table">
+                <thead>
+                    <tr>
+                        <th>Fecha cobro</th>
+                        <th>Orden Servicio</th>
+                        <th>Comprobante</th>
+                        <th>Remitente</th>
+                        <th>Destinatario</th>
+                        <th>Detalle</th>
+                        <th>Origen (sucursal)</th>
+                        <th>Tipo pago</th>
+                        <th>Importe</th>
+                        <th>Cobrado por</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in recaudo_rows %}
+                    <tr class="{% if r.status == 'A' %}rv-report-row-cancelled{% endif %}">
+                        <td>{{ r.date|date:"d/m/Y" }}</td>
+                        <td><span class="rv-report-doc">{{ r.order_service_number }}</span></td>
+                        <td>{{ r.document_label }}</td>
+                        <td>{{ r.sender }}</td>
+                        <td>{{ r.addressee }}</td>
+                        <td class="rv-report-detail"><span>{{ r.detail }}</span></td>
+                        <td><span class="rv-report-dest">{{ r.origin }}</span></td>
+                        <td>{{ r.payment_method }}</td>
+                        <td class="rv-report-amount"><strong>S/ {{ r.total_display }}</strong></td>
+                        <td class="rv-report-user">{{ r.collector }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="10" class="text-center py-4 text-muted">No hay recaudos de otras sucursales en este periodo.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                {% if recaudo_rows %}
+                <tfoot>
+                    <tr class="rv-general-recaudo-total-row">
+                        <td colspan="8" class="text-right"><strong>TOTAL RECAUDOS</strong></td>
+                        <td class="rv-report-amount"><strong>S/ {{ recaudo_total }}</strong></td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+                {% endif %}
+            </table>
+        </div>
+    </div>
+</div>
+
+<script type="text/javascript">
+    $('#btn-export-excel').off('click').on('click', function () {
+        // Export a clean combined table
+        var $tmp = $('<div style="display:none"></div>');
+        var html = '<table><thead><tr><th colspan="10">REPORTE GENERAL ENCOMIENDAS - {{ subsidiary.name|escapejs }}</th></tr>';
+        html += '<tr><th colspan="10">Periodo: {{ f1 }} al {{ f2 }}</th></tr>';
+        html += '<tr><th colspan="10"></th></tr>';
+        html += '<tr><th colspan="10">ENCOMIENDAS DE LA SEDE</th></tr></thead></table>';
+        $tmp.append(html);
+        $tmp.append($('#report-services-table').clone().attr('id','x1'));
+        $tmp.append('<table><tr><td colspan="10"></td></tr><tr><td colspan="10"><strong>RECAUDOS (COBROS DE OTRAS SUCURSALES)</strong></td></tr></table>');
+        $tmp.append($('#report-recaudos-table').clone().attr('id','x2'));
+        $('body').append($tmp);
+        $tmp.table2excel({
+            exclude: '.noExl',
+            name: 'Reporte General Encomiendas',
+            filename: 'ReporteGeneralEncomiendas_{{ f1 }}_{{ f2 }}',
+            fileext: '.xls',
+            preserveColors: false
+        });
+        $tmp.remove();
+    });
+</script>

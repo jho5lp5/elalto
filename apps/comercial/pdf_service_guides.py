@@ -1721,25 +1721,25 @@ def build_bill_passenger(ticket, request=None):
         Spacer(1, 7),
     ])
 
-    if order_obj.type_document == 'F':
-        legal_name = 'de la FACTURA ELECTRÓNICA'
-    elif order_obj.type_document == 'T':
-        legal_name = 'del TICKET'
-    else:
-        legal_name = 'de la BOLETA DE VENTA ELECTRÓNICA'
-    elements.append(Paragraph(
-        f'Representación impresa {legal_name},<br/>'
-        'para ver el documento visita<br/>'
-        '<b>https://www.tuf4ct.com/cpe</b><br/>'
-        'Emitido mediante un PROVEEDOR Autorizado por la SUNAT',
-        s['detail'],
-    ))
-    elements.append(Spacer(1, 4))
+    if doc_title != 'TICKET':
+        legal_name = (
+            'de la FACTURA ELECTRÓNICA'
+            if doc_title == 'FACTURA ELECTRÓNICA'
+            else 'de la BOLETA DE VENTA ELECTRÓNICA'
+        )
+        elements.append(Paragraph(
+            f'Representación impresa {legal_name},<br/>'
+            'para ver el documento visita<br/>'
+            '<b>https://www.tuf4ct.com/cpe</b><br/>'
+            'Emitido mediante un PROVEEDOR Autorizado por la SUNAT',
+            s['detail'],
+        ))
+        elements.append(Spacer(1, 4))
 
-    # --- QR ---
-    igv_total = decimal.Decimal('0.00')
-    elements.append(_qr_block(order_obj, width=wt, igv_total=igv_total, total=total, qr_cm=3.2))
-    elements.append(Spacer(1, 6))
+        # --- QR ---
+        igv_total = decimal.Decimal('0.00')
+        elements.append(_qr_block(order_obj, width=wt, igv_total=igv_total, total=total, qr_cm=3.2))
+        elements.append(Spacer(1, 6))
     elements.append(Paragraph('Gracias por viajar con nosotros', s['center']))
 
     buff = io.BytesIO()
@@ -1774,7 +1774,10 @@ def build_bill_encomienda(order_obj, pk, request=None):
     else:
         doc_title = 'BOLETA DE VENTA ELECTRÓNICA'
 
-    elements = _header_bill_encomienda(order_obj, doc_title, width=BILL_WT, top_gap=10)
+    elements = _header_bill_encomienda(
+        order_obj, doc_title, width=BILL_WT, top_gap=10,
+        contacts=_passenger_contact_flowables(),
+    )
     elements.extend(_bill_client_block(order_obj, width=BILL_WT))
     elements.extend([Spacer(2, 3), *_bill_emission_meta_block(order_obj, width=BILL_WT)])
     elements.extend([Spacer(2, 2), _separator(BILL_WT), Spacer(2, 2)])

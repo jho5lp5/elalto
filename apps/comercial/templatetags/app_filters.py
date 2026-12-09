@@ -30,6 +30,16 @@ def calculate_percent(cs, ct):
     return res
 
 
+@register.filter(name='abs_val')
+def abs_val(value):
+    try:
+        if value is None:
+            return value
+        return abs(value)
+    except Exception:
+        return value
+
+
 @register.filter(name='decimal_dot')
 def decimal_dot(value, decimal_places=2):
     """Formatea número con punto como separador decimal (independiente del locale)."""

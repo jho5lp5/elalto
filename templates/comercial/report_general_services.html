@@ -1,0 +1,180 @@
+{% extends 'home.html' %}
+{% block title %}Reporte general de encomiendas — El Alto{% endblock %}
+
+{% block body %}
+<div class="rv-page rv-report-page">
+    <div class="rv-report-hero">
+        <div class="rv-report-hero-text">
+            <h1><i class="fas fa-layer-group"></i> Reporte general de encomiendas</h1>
+            <p>Consulte las encomiendas emitidas por la sede y los recaudos cobrados de otras sucursales</p>
+        </div>
+        <div class="rv-report-hero-meta">
+            <span class="rv-report-sede"><i class="fas fa-building"></i> {{ subsidiary.name }}</span>
+        </div>
+    </div>
+
+    <div class="rv-form-section rv-report-filters">
+        <form class="rv-filter-bar" id="report-search-form" method="POST">
+            {% csrf_token %}
+            <div class="rv-form-grid rv-form-grid-4">
+                <div class="rv-form-group">
+                    <label for="id-start-date">Desde</label>
+                    <input type="date" class="rv-form-control" id="id-start-date" name="start-date" value="{{ date_now }}" required>
+                </div>
+                <div class="rv-form-group">
+                    <label for="id-end-date">Hasta</label>
+                    <input type="date" class="rv-form-control" id="id-end-date" name="end-date" value="{{ date_now }}" required>
+                </div>
+                <div class="rv-form-group">
+                    <label for="filter-service-type">Tipo de servicio</label>
+                    <select class="rv-form-control" id="filter-service-type" name="service_type">
+                        <option value="">Todos</option>
+                        {% for code, label in service_types %}
+                            <option value="{{ code }}">{{ label|title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="rv-form-group">
+                    <label for="filter-user">Usuario</label>
+                    <select class="rv-form-control" id="filter-user" name="user">
+                        <option value="">Todos</option>
+                        {% for us in user_set %}
+                            <option value="{{ us.user.id }}">{{ us.user.username|upper }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="rv-form-group">
+                    <label for="filter-way-to-pay">Forma de pago</label>
+                    <select class="rv-form-control" id="filter-way-to-pay" name="way_to_pay">
+                        <option value="">Todas</option>
+                        {% for code, label in way_to_pay_choices %}
+                            <option value="{{ code }}">{{ label|title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="rv-form-group">
+                    <label for="filter-destiny">Destino</label>
+                    <select class="rv-form-control" id="filter-destiny" name="destiny">
+                        <option value="">Todos</option>
+                        {% for s in subsidiaries_set %}
+                            <option value="{{ s.id }}">{{ s.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="rv-form-group rv-form-group-action">
+                    <label>&nbsp;</label>
+                    <button type="submit" class="rv-btn rv-btn-search" id="btn-report-search">
+                        <i class="fas fa-search"></i> Buscar
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="rv-form-section rv-report-results-wrap">
+        <div id="report-grid" class="rv-report-results">
+            <div class="rv-report-empty">
+                <i class="fas fa-search"></i>
+                <p>Seleccione los filtros y pulse <strong>Buscar</strong> para generar el reporte</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal detalle de encomienda -->
+<div class="modal fade" id="modal-report-detail" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content rv-modal">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fas fa-box-open"></i> Detalle de la encomienda</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body" id="report-detail-body">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="rv-btn rv-btn-outline" data-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extrajs %}
+<script type="text/javascript">
+    $('#report-search-form').on('submit', function (e) {
+        e.preventDefault();
+        var $btn = $('#btn-report-search');
+        $btn.prop('disabled', true);
+        $('#report-grid').html(
+            '<div class="rv-report-loading"><i class="fas fa-spinner fa-spin"></i> Cargando reporte...</div>'
+        );
+        $.ajax({
+            url: '{% url "comercial:report_general_comodity_grid" %}',
+            type: 'POST',
+            data: $(this).serialize(),
+            success: function (r) {
+                $('#report-grid').html(r.grid);
+            },
+            error: function (xhr) {
+                var msg = 'No se pudo cargar el reporte.';
+                if (xhr.responseJSON && xhr.responseJSON.error) {
+                    msg = xhr.responseJSON.error;
+                    if (xhr.responseJSON.grid) {
+                        $('#report-grid').html(xhr.responseJSON.grid);
+                        toastr.warning(msg);
+                        $btn.prop('disabled', false);
+                        return;
+                    }
+                }
+                toastr.warning(msg);
+                $('#report-grid').html(
+                    '<div class="rv-report-empty"><i class="fas fa-inbox"></i><p>' + msg + '</p></div>'
+                );
+            },
+            complete: function () { $btn.prop('disabled', false); }
+        });
+    });
+
+    $(document).on('input', '#report-inline-search', function () {
+        var q = $(this).val().toLowerCase().trim();
+        $('.rv-report-filterable tbody tr').each(function () {
+            var match = !q || $(this).text().toLowerCase().indexOf(q) > -1;
+            $(this).toggle(match);
+        });
+        var visible = $('.rv-report-filterable tbody tr:visible').length;
+        $('#report-visible-count').text(visible + ' registro(s)');
+    });
+
+    $(document).on('click', '.btn-report-detail', function () {
+        var $row = $(this).closest('tr');
+        var remitente = $row.data('sender') || '—';
+        var destinatario = $row.data('addressee') || '—';
+        var detalle = $row.data('detail') || '—';
+        var destino = $row.data('destiny') || '—';
+        var usuario = $row.data('user') || '—';
+        var total = $row.data('total') || '—';
+        var estado = $row.data('status') || '—';
+        var pago = $row.data('payment') || '—';
+        var doc = $row.data('doc') || '—';
+        var fecha = $row.data('date') || '—';
+
+        $('#report-detail-body').html(
+            '<div class="rv-detail-grid">' +
+                '<div class="rv-detail-item"><span class="rv-detail-label">Fecha</span><span class="rv-detail-value">' + fecha + '</span></div>' +
+                '<div class="rv-detail-item"><span class="rv-detail-label">Orden / Comprobante</span><span class="rv-detail-value">' + doc + '</span></div>' +
+                '<div class="rv-detail-item"><span class="rv-detail-label">Remitente</span><span class="rv-detail-value">' + remitente + '</span></div>' +
+                '<div class="rv-detail-item"><span class="rv-detail-label">Destinatario</span><span class="rv-detail-value">' + destinatario + '</span></div>' +
+                '<div class="rv-detail-item rv-detail-full"><span class="rv-detail-label">Detalle</span><span class="rv-detail-value">' + detalle + '</span></div>' +
+                '<div class="rv-detail-item"><span class="rv-detail-label">Destino</span><span class="rv-detail-value">' + destino + '</span></div>' +
+                '<div class="rv-detail-item"><span class="rv-detail-label">Importe</span><span class="rv-detail-value rv-detail-amount">S/ ' + total + '</span></div>' +
+                '<div class="rv-detail-item"><span class="rv-detail-label">Forma de pago</span><span class="rv-detail-value">' + pago + '</span></div>' +
+                '<div class="rv-detail-item"><span class="rv-detail-label">Usuario</span><span class="rv-detail-value">' + usuario + '</span></div>' +
+                '<div class="rv-detail-item"><span class="rv-detail-label">Estado</span><span class="rv-detail-value">' + estado + '</span></div>' +
+            '</div>'
+        );
+        $('#modal-report-detail').modal('show');
+    });
+</script>
+{% endblock %}

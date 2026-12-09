@@ -10,6 +10,7 @@ from .views import (
     get_subsidiary_edit_form, save_subsidiary_edit,
     CompanyListView, get_company_form, save_company,
     get_company_edit_form, save_company_edit,
+    get_company_permissions_form, save_company_permissions,
 )
 
 urlpatterns = [
@@ -41,5 +42,15 @@ urlpatterns = [
     path('companies/save/', login_required(save_company), name='save_company'),
     path('companies/<int:company_id>/form/', login_required(get_company_edit_form), name='get_company_edit_form'),
     path('companies/<int:company_id>/save/', login_required(save_company_edit), name='save_company_edit'),
+    path(
+        'companies/<int:company_id>/permissions/form/',
+        login_required(get_company_permissions_form),
+        name='get_company_permissions_form',
+    ),
+    path(
+        'companies/<int:company_id>/permissions/save/',
+        login_required(save_company_permissions),
+        name='save_company_permissions',
+    ),
     path('companies/create/', create_company, name='create_company'),
 ]

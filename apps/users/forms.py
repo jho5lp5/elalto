@@ -344,3 +344,15 @@ class CompanyEditForm(CompanyForm):
             **CompanyForm.Meta.widgets,
             'is_enabled': forms.CheckboxInput(attrs={'class': 'rv-checkbox'}),
         }
+
+
+class CompanyPermissionsForm(forms.ModelForm):
+    class Meta:
+        model = Company
+        fields = ('allow_reparto',)
+        labels = {
+            'allow_reparto': 'Encomiendas de reparto',
+        }
+        widgets = {
+            'allow_reparto': forms.CheckboxInput(attrs={'class': 'rv-checkbox'}),
+        }

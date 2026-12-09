@@ -14,7 +14,7 @@ from django.db import transaction
 
 from .forms import (
     FormLogin, UserRegistrationForm, SubsidiaryForm, AdminUserCreateForm, AdminUserEditForm,
-    SubsidiarySeriesForm, CompanyForm, CompanyEditForm,
+    SubsidiarySeriesForm, CompanyForm, CompanyEditForm, CompanyPermissionsForm,
 )
 from .roles import user_is_administrator
 from .models import (
@@ -584,6 +584,40 @@ def save_company_edit(request, company_id: int):
     if form.is_valid():
         form.save()
         return JsonResponse({'success': True, 'message': 'Empresa actualizada correctamente.'})
+    errors = []
+    for field, msgs in form.errors.items():
+        label = form.fields[field].label if field in form.fields else field
+        errors.append(f'{label}: {", ".join(msgs)}')
+    return JsonResponse({'error': True, 'message': '; '.join(errors) or 'Datos inválidos'}, status=400)
+
+
+@login_required
+@user_passes_test(user_is_administrator)
+def get_company_permissions_form(request, company_id: int):
+    if request.method != 'GET':
+        return JsonResponse({'error': True}, status=405)
+    from django.template import loader
+    company = Company.objects.get(pk=company_id)
+    tpl = loader.get_template('users/company_permissions_modal_form.html')
+    return JsonResponse({
+        'success': True,
+        'grid': tpl.render({
+            'company': company,
+            'form': CompanyPermissionsForm(instance=company),
+        }, request),
+    })
+
+
+@login_required
+@user_passes_test(user_is_administrator)
+def save_company_permissions(request, company_id: int):
+    if request.method != 'POST':
+        return JsonResponse({'error': True}, status=405)
+    company = Company.objects.get(pk=company_id)
+    form = CompanyPermissionsForm(request.POST, instance=company)
+    if form.is_valid():
+        form.save()
+        return JsonResponse({'success': True, 'message': 'Permisos actualizados correctamente.'})
     errors = []
     for field, msgs in form.errors.items():
         label = form.fields[field].label if field in form.fields else field

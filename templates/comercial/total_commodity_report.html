@@ -6,9 +6,9 @@
     <div class="rv-report-hero rv-total-report-hero">
         <div class="rv-report-hero-text">
             <h1><i class="fas fa-layer-group"></i> Reporte total de encomiendas</h1>
-            <p>Unifica en una sola consulta las encomiendas de <strong>oficina</strong> y de
+            <p>Unifica en una sola consulta las encomiendas de <strong>oficina</strong>{% if allow_reparto %} y de
                <strong>reparto</strong>. Cada tipo se presenta en su propio grupo de color,
-               con subtotales independientes y un total general al cierre.
+               con subtotales independientes y un total general al cierre{% endif %}.
                Arranca en el día de hoy y acotado a su sede; use los filtros para ampliar.</p>
         </div>
         <div class="rv-report-hero-meta">
@@ -31,6 +31,7 @@
                     <input type="date" class="rv-form-control" id="total-end-date"
                            name="end-date" value="{{ date_now }}">
                 </div>
+                {% if allow_reparto %}
                 <div class="rv-form-group">
                     <label for="total-type-guide">Tipo de encomienda</label>
                     <select class="rv-form-control" id="total-type-guide" name="type-guide">
@@ -40,6 +41,7 @@
                         {% endfor %}
                     </select>
                 </div>
+                {% endif %}
                 <div class="rv-form-group">
                     <label for="total-delivery-status">Estado de entrega</label>
                     <select class="rv-form-control" id="total-delivery-status" name="delivery-status">
@@ -104,7 +106,7 @@
             <div class="rv-report-empty">
                 <i class="fas fa-layer-group"></i>
                 <p>Elija un rango de fechas y pulse <strong>Generar reporte</strong> para obtener
-                   el consolidado de encomiendas de oficina y reparto.</p>
+                   el consolidado de encomiendas de oficina{% if allow_reparto %} y reparto{% endif %}.</p>
             </div>
         </div>
     </div>

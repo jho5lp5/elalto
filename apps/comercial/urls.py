@@ -31,6 +31,7 @@ from apps.comercial.views_PDF import (
     print_ticket_old,
     print_manifest_passengers_old,
     print_report_commodity,
+    print_report_general_commodity,
     print_guide_format_tk,
     print_guide_format_a4,
     print_cargo_manifest,
@@ -68,6 +69,7 @@ urlpatterns = [
     path('print_ticket_old/<int:pk>/', print_ticket_old, name='print_ticket_old'),
     path('print_manifest_passengers_old/<int:pk>/', print_manifest_passengers_old, name='print_manifest_passengers_old'),
     path('print_report_commodity/<str:start_date>/<str:end_date>/<str:user_selected>/<str:way_to_pay>/<str:destiny>', print_report_commodity, name='print_report_commodity'),
+    path('print_report_general_commodity/<str:start_date>/<str:end_date>/<str:user_selected>/<str:way_to_pay>/<str:destiny>', print_report_general_commodity, name='print_report_general_commodity'),
     # lookups
     path('get_name_business/', login_required(get_name_business), name='get_name_business'),
     path('get_phone_number_by_name_addressee/', login_required(get_phone_number_by_name_addressee), name='get_phone_number_by_name_addressee'),
@@ -77,6 +79,7 @@ urlpatterns = [
     path('get_modal_change/', login_required(get_modal_change), name='get_modal_change'),
     path('change_destiny/', login_required(change_destiny), name='change_destiny'),
     path('report_comodity_grid/', login_required(report_comodity_grid), name='report_comodity_grid'),
+    path('report_general_comodity_grid/', login_required(report_general_comodity_grid), name='report_general_comodity_grid'),
     path('reception_report/', login_required(reception_report), name='reception_report'),
     path('reparto_report/', login_required(reparto_report), name='reparto_report'),
     path('total_commodity_report/', login_required(total_commodity_report), name='total_commodity_report'),

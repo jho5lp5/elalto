@@ -81,6 +81,20 @@ def _error_response(message, status=HTTPStatus.BAD_REQUEST):
     return response
 
 
+def _cash_control_section(flow):
+    t = (flow.type or '').upper()
+    if t == 'S':
+        return 'Salidas'
+    if t in ('A', 'C'):
+        return 'Apertura / Cierre'
+    if t == 'E':
+        label = _cash_service_label(flow)
+        if label in ('Encomiendas', 'Pasajes'):
+            return label
+        return 'Otros ingresos'
+    return 'Otros movimientos'
+
+
 def _render_cash_grid(request, id_cash, start_date, user_type, user_obj=None):
 
     start_date = parse_date(start_date)
@@ -94,14 +108,66 @@ def _render_cash_grid(request, id_cash, start_date, user_type, user_obj=None):
         transaction_date=start_date, cash__id=id_cash, type='A'
     ).first()
     cash_obj = Cash.objects.get(id=id_cash)
+
+    flows = list(cash_flow_set)
+    for flow in flows:
+        flow.user_label = _movement_user_label(flow.user)
+        flow.reference_label = _movement_reference(flow)
+        flow.payment_label = _cash_payment_label(flow)
+        flow.section_label = _cash_control_section(flow)
+        if flow.type in ('S', 'R', 'C'):
+            flow.flow_direction = 'out'
+        elif flow.type in ('E', 'D', 'A'):
+            flow.flow_direction = 'in'
+        else:
+            flow.flow_direction = 'other'
+
+    # build grouped sections
+    section_order = ['Encomiendas', 'Pasajes', 'Salidas', 'Apertura / Cierre', 'Otros ingresos', 'Otros movimientos']
+    section_map = {}
+    sections = []
+    for flow in flows:
+        key = flow.section_label
+        sec = section_map.get(key)
+        if sec is None:
+            sec = {
+                'label': key,
+                'key': key,
+                'items': [],
+                'count': 0,
+                'entries': Decimal('0.00'),
+                'exits': Decimal('0.00'),
+                'net': Decimal('0.00'),
+                'payment_rows': [],
+            }
+            section_map[key] = sec
+            sections.append(sec)
+        amount = _money(flow.total)
+        sec['items'].append(flow)
+        sec['count'] += 1
+        if flow.type == 'E':
+            sec['entries'] += amount
+        elif flow.type == 'S':
+            sec['exits'] += amount
+        elif flow.type == 'C':
+            sec['exits'] += amount
+        elif flow.type == 'A':
+            sec['entries'] += amount
+        sec['net'] = sec['entries'] - sec['exits']
+
+    for sec in sections:
+        sec['payment_rows'] = _payment_rows_for_bucket(sec)
+    sections.sort(key=lambda s: (section_order.index(s['label']) if s['label'] in section_order else len(section_order), s['label']))
+
     tpl = loader.get_template('accounting/cash_grid_list.html')
     return tpl.render({
-        'cash_flow_set': cash_flow_set,
-        'has_rows': cash_flow_set.exists(),
+        'cash_flow_set': flows,
+        'cash_sections': sections,
+        'has_rows': len(flows) > 0,
         'opening_amount': opening_flow.total if opening_flow else decimal.Decimal('0'),
         'cash_name': cash_obj.name,
         'report_date_display': start_date.strftime('%d/%m/%Y'),
-        'movement_count': cash_flow_set.count(),
+        'movement_count': len(flows),
         'is_admin': user_is_administrator(request.user),
     }, request)
 
@@ -147,6 +213,7 @@ def get_cash_control_list(request):
         only_cash_set = cash_set
         cash_all_set = Cash.objects.filter(is_bank=False).exclude(subsidiary=subsidiary_obj)
         accounts_banks_set = Cash.objects.filter(is_bank=True)
+        is_admin = user_is_administrator(request.user)
 
         return render(request, 'accounting/cash_list.html', {
 
@@ -158,12 +225,22 @@ def get_cash_control_list(request):
             'user_subsidiary_set': UserSubsidiary.objects.filter(
                 subsidiary=subsidiary_obj, rol__in=['A', 'O'], user__is_active=True
             ),
+            'is_admin': is_admin,
+            'current_user_label': (request.user.get_full_name() or request.user.username).strip(),
         })
 
     elif request.method == 'POST':
         id_cash = int(request.POST.get('cash'))
         start_date = parse_date(request.POST.get('start-date'))
-        user_type = int(request.POST.get('user'))
+        is_admin = user_is_administrator(request.user)
+        try:
+            user_type = int(request.POST.get('user'))
+        except (TypeError, ValueError):
+            user_type = 2
+        if not is_admin:
+            user_type = 2
+        elif user_type not in (1, 2):
+            user_type = 2
         user_id = request.user.id
         user_obj = User.objects.get(id=user_id)
         grid = _render_cash_grid(request, id_cash, start_date, user_type, user_obj)
@@ -975,6 +1052,78 @@ def _cash_report_filters(request):
     }
 
 
+def _cash_service_label(flow):
+    order = getattr(flow, 'order', None)
+    order_type = getattr(order, 'type_order', None) if order else None
+    if order_type == 'P':
+        return 'Pasajes'
+    if order_type == 'E':
+        return 'Encomiendas'
+    cash = getattr(flow, 'cash', None)
+    cash_type = getattr(cash, 'cash_type', None)
+    if cash_type == 'B':
+        return 'Pasajes'
+    if cash_type == 'E':
+        return 'Encomiendas'
+    return 'Otros movimientos'
+
+
+def _cash_payment_label(flow):
+    code = (flow.payment_method or '').strip()
+    if not code:
+        return 'Sin especificar'
+    return dict(CashFlow.PAYMENT_METHOD_CHOICES).get(code, code)
+
+
+def _new_group_bucket(label, key):
+    return {
+        'label': label,
+        'key': key,
+        'items': [],
+        'count': 0,
+        'entries': Decimal('0.00'),
+        'exits': Decimal('0.00'),
+        'net': Decimal('0.00'),
+        'payment_rows': [],
+    }
+
+
+def _add_to_bucket(bucket, flow, amount):
+    bucket['items'].append(flow)
+    bucket['count'] += 1
+    if flow.flow_direction == 'in':
+        bucket['entries'] += amount
+    elif flow.flow_direction == 'out':
+        bucket['exits'] += amount
+    bucket['net'] = bucket['entries'] - bucket['exits']
+
+
+def _payment_rows_for_bucket(bucket):
+    rows = {}
+    for flow in bucket['items']:
+        label = _cash_payment_label(flow)
+        row = rows.setdefault(label, {
+            'label': label,
+            'count': 0,
+            'entries': Decimal('0.00'),
+            'exits': Decimal('0.00'),
+            'net': Decimal('0.00'),
+        })
+        amount = _money(flow.total)
+        row['count'] += 1
+        if flow.flow_direction == 'in':
+            row['entries'] += amount
+        elif flow.flow_direction == 'out':
+            row['exits'] += amount
+        row['net'] = row['entries'] - row['exits']
+    # stable order: common payment methods first, then others
+    order = ['EFECTIVO', 'YAPE', 'TARJETA', 'TRANSFERENCIA', 'Sin especificar']
+    def sort_key(item):
+        label = item['label']
+        return (order.index(label) if label in order else len(order), label)
+    return [r for r in sorted(rows.values(), key=sort_key) if r['count'] > 0 and (r['entries'] > 0 or r['exits'] > 0 or r['net'] != 0)]
+
+
 def _render_cash_movements_report(request, flows, totals, period):
     for flow in flows:
         flow.user_label = _movement_user_label(flow.user)
@@ -985,11 +1134,67 @@ def _render_cash_movements_report(request, flows, totals, period):
             flow.flow_direction = 'in'
         else:
             flow.flow_direction = 'other'
+        flow.service_label = _cash_service_label(flow)
+        flow.payment_label = _cash_payment_label(flow)
+        flow.cash_group_id = flow.cash_id or 0
+        flow.cash_group_name = flow.cash.name if flow.cash else 'Sin caja'
+        flow.cash_group_subsidiary = (
+            flow.cash.subsidiary.name if flow.cash and flow.cash.subsidiary else 'Sin sede'
+        )
+
+    cash_groups = []
+    cash_groups_map = {}
+    for flow in flows:
+        key = flow.cash_group_id
+        group = cash_groups_map.get(key)
+        if group is None:
+            group = {
+                'cash_id': key,
+                'cash_name': flow.cash_group_name,
+                'subsidiary_name': flow.cash_group_subsidiary,
+                'items': [],
+                'count': 0,
+                'entries': Decimal('0.00'),
+                'exits': Decimal('0.00'),
+                'net': Decimal('0.00'),
+                'service_groups': [],
+                'service_map': {},
+                'payment_rows': [],
+            }
+            cash_groups_map[key] = group
+            cash_groups.append(group)
+
+        amount = _money(flow.total)
+        group['items'].append(flow)
+        group['count'] += 1
+        if flow.flow_direction == 'in':
+            group['entries'] += amount
+        elif flow.flow_direction == 'out':
+            group['exits'] += amount
+        group['net'] = group['entries'] - group['exits']
+
+        service_key = flow.service_label
+        service = group['service_map'].get(service_key)
+        if service is None:
+            service = _new_group_bucket(service_key, service_key)
+            group['service_map'][service_key] = service
+            group['service_groups'].append(service)
+        _add_to_bucket(service, flow, amount)
+
+    # finalize payment summaries and service ordering
+    service_order = ['Encomiendas', 'Pasajes', 'Otros movimientos']
+    for group in cash_groups:
+        group['payment_rows'] = _payment_rows_for_bucket(group)
+        group['service_groups'].sort(key=lambda s: (service_order.index(s['label']) if s['label'] in service_order else len(service_order), s['label']))
+        for service in group['service_groups']:
+            service['payment_rows'] = _payment_rows_for_bucket(service)
+
     tpl = loader.get_template('accounting/cash_movements_report_grid.html')
     entries = _money(totals.get('entries'))
     exits = _money(totals.get('exits'))
     return tpl.render({
         'cash_flow_set': flows,
+        'cash_groups': cash_groups,
         'movement_count': totals.get('movement_count') or 0,
         'entry_count': totals.get('entry_count') or 0,
         'exit_count': totals.get('exit_count') or 0,
@@ -1110,7 +1315,7 @@ def cash_movements_report(request):
         flows = list(
             qs.select_related('cash', 'cash__subsidiary', 'order', 'order__client', 'user')
             .prefetch_related('user__worker_set__employee')
-            .order_by('transaction_date', 'cash__subsidiary__name', 'cash__name', 'id')
+            .order_by('cash__subsidiary__name', 'cash__name', 'transaction_date', 'id')
         )
 
     grid = _render_cash_movements_report(request, flows, totals, period)

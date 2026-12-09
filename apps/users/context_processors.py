@@ -45,6 +45,7 @@ def user_context(request):
 
     return {
         'company_rotation': company_rotation,
+        'allow_reparto': bool(company_rotation and company_rotation.allow_reparto),
         'current_subsidiary': current_subsidiary,
         'user_display_name': display_name,
         'user_subsidiary_name': subsidiary_name,

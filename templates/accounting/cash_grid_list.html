@@ -1,6 +1,6 @@
 {% load app_filters %}
-{% if cash_flow_set %}
-<div class="rv-cash-movements">
+{% if has_rows %}
+<div class="rv-cash-movements rv-cash-movements-compact">
     <div class="rv-cash-movements-header">
         <div>
             <h2 class="rv-cash-movements-title">Movimientos del día</h2>
@@ -16,7 +16,7 @@
     </div>
 
     {% with first=cash_flow_set.0 %}
-    <div class="rv-cash-day-summary">
+    <div class="rv-cash-day-summary rv-cash-day-summary-compact">
         <div class="rv-expense-summary rv-cash-kpi-row">
             <div class="rv-expense-summary-card muted">
                 <span class="rv-expense-summary-label">Apertura</span>
@@ -57,161 +57,204 @@
     </div>
     {% endwith %}
 
-    <div class="rv-cash-desktop-table">
-        <div class="rv-cash-table-card rv-cash-table-wrap">
-            <table class="rv-table rv-cash-table table table-hover table-sm mb-0" id="cash-movements-table">
-                <thead>
-                <tr>
-                    <th>Operación</th>
-                    <th>Descripción</th>
-                    <th>Tipo de pago</th>
-                    <th>Referencia</th>
-                    <th>Usuario</th>
-                    <th class="text-right">Monto</th>
-                    {% if is_admin %}
-                    <th class="text-center noExl">Acciones</th>
+    <div class="rv-cash-sections">
+        {% for section in cash_sections %}
+        <section class="rv-cash-section rv-cash-section-{{ section.label|slugify }}">
+            <div class="rv-cash-section-head">
+                <div class="rv-cash-section-title">
+                    <span class="rv-cash-section-dot"></span>
+                    <h3>{{ section.label }}</h3>
+                    <span class="rv-cash-section-count">{{ section.count }} mov.</span>
+                </div>
+                <div class="rv-cash-section-totals">
+                    {% if section.entries > 0 %}
+                    <span class="in">Entradas <b>S/ {{ section.entries|decimal_dot:2 }}</b></span>
                     {% endif %}
-                </tr>
-                </thead>
-                <tbody>
-                {% for c in cash_flow_set %}
-                    <tr class="rv-cash-row rv-cash-row-{{ c.type|lower }}">
-                        <td>
-                            <span class="rv-cash-type-badge rv-cash-type-{{ c.type|lower }}">
-                                {% if c.type == 'A' %}<i class="fas fa-door-open"></i>
-                                {% elif c.type == 'C' %}<i class="fas fa-door-closed"></i>
-                                {% elif c.type == 'E' %}<i class="fas fa-arrow-down"></i>
-                                {% elif c.type == 'S' %}<i class="fas fa-receipt"></i>
-                                {% else %}<i class="fas fa-exchange-alt"></i>{% endif %}
-                                {{ c.get_type_display }}
-                            </span>
-                        </td>
-                        <td class="rv-cash-desc">{{ c.description|upper }}</td>
-                        <td>
-                            {% if c.payment_method %}{{ c.get_payment_method_display }}{% else %}—{% endif %}
-                        </td>
-                        <td class="rv-cash-ref small">
-                            {% if c.order %}
-                                {% if c.order.type_order == 'P' %}
-                                    {{ c.order.client.names|default_if_none:"-" }}
-                                {% else %}
-                                    {{ c.order.serial|default_if_none:"" }}-{{ c.order.correlative_sale|zfill:6|default_if_none:"" }}
+                    {% if section.exits > 0 %}
+                    <span class="out">Salidas <b>S/ {{ section.exits|decimal_dot:2 }}</b></span>
+                    {% endif %}
+                    {% if section.entries == 0 and section.exits == 0 %}
+                    <span class="net">Total <b>S/ 0.00</b></span>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if section.payment_rows %}
+            <div class="rv-cash-section-payments">
+                {% for p in section.payment_rows %}
+                {% if p.entries > 0 or p.exits > 0 %}
+                <span class="rv-cm-mini-pay">
+                    <span class="rv-cm-mini-pay-name">{{ p.label }}</span>
+                    {% if p.entries > 0 %}<span class="rv-cm-mini-pay-val in">+ S/ {{ p.entries|decimal_dot:2 }}</span>{% endif %}
+                    {% if p.exits > 0 %}<span class="rv-cm-mini-pay-val out">− S/ {{ p.exits|decimal_dot:2 }}</span>{% endif %}
+                </span>
+                {% endif %}
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="rv-cash-desktop-table">
+                <div class="rv-cash-table-card rv-cash-table-wrap">
+                    <table class="rv-table rv-cash-table rv-cash-table-compact table table-hover table-sm mb-0">
+                        <thead>
+                        <tr>
+                            <th>Tipo</th>
+                            <th>Descripción</th>
+                            <th>Pago</th>
+                            <th>Referencia</th>
+                            <th>Usuario</th>
+                            <th class="text-right">Monto</th>
+                            {% if is_admin %}
+                            <th class="text-center noExl">Acciones</th>
+                            {% endif %}
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {% for c in section.items %}
+                            <tr class="rv-cash-row rv-cash-row-{{ c.type|lower }}">
+                                <td>
+                                    <span class="rv-cash-type-badge rv-cash-type-{{ c.type|lower }}">
+                                        {% if c.type == 'A' %}<i class="fas fa-door-open"></i>
+                                        {% elif c.type == 'C' %}<i class="fas fa-door-closed"></i>
+                                        {% elif c.type == 'E' %}<i class="fas fa-arrow-down"></i>
+                                        {% elif c.type == 'S' %}<i class="fas fa-receipt"></i>
+                                        {% else %}<i class="fas fa-exchange-alt"></i>{% endif %}
+                                        {{ c.get_type_display }}
+                                    </span>
+                                </td>
+                                <td class="rv-cash-desc">{{ c.description|upper }}</td>
+                                <td class="rv-cash-pay">{% if c.payment_method %}{{ c.get_payment_method_display }}{% else %}—{% endif %}</td>
+                                <td class="rv-cash-ref small">
+                                    {% if c.reference_label and c.reference_label != "—" %}{{ c.reference_label }}{% else %}—{% endif %}
+                                </td>
+                                <td class="rv-cash-user small">{{ c.user_label }}</td>
+                                <td class="text-right rv-cash-amount">
+                                    {% if c.type == 'S' or c.type == 'C' or c.type == 'R' %}
+                                        <span class="rv-amount-out">- S/ {{ c.total|floatformat:2 }}</span>
+                                    {% elif c.type == 'E' or c.type == 'D' or c.type == 'A' %}
+                                        <span class="rv-amount-in">+ S/ {{ c.total|floatformat:2 }}</span>
+                                    {% else %}
+                                        <span class="rv-amount-base">S/ {{ c.total|floatformat:2 }}</span>
+                                    {% endif %}
+                                </td>
+                                {% if is_admin %}
+                                <td class="rv-cash-row-actions noExl">
+                                    {% if c.type == 'E' or c.type == 'S' %}
+                                        {% if not c.order %}
+                                        <div class="rv-cash-action-group">
+                                            <button type="button" class="rv-report-action-btn btn-edit-cash-flow"
+                                                    data-pk="{{ c.pk }}" title="Editar movimiento">
+                                                <i class="fas fa-edit"></i>
+                                            </button>
+                                            <button type="button" class="rv-report-action-btn rv-cash-action-delete btn-delete-cash-flow"
+                                                    data-pk="{{ c.pk }}" title="Eliminar movimiento">
+                                                <i class="fas fa-trash-alt"></i>
+                                            </button>
+                                        </div>
+                                        {% else %}
+                                        <span class="rv-cash-action-locked" title="Movimiento generado por una venta.">
+                                            <i class="fas fa-lock"></i>
+                                        </span>
+                                        {% endif %}
+                                    {% else %}
+                                        <span class="rv-cash-action-locked" title="Apertura y cierre se gestionan con los botones de caja.">
+                                            <i class="fas fa-lock"></i>
+                                        </span>
+                                    {% endif %}
+                                </td>
                                 {% endif %}
-                            {% else %}
-                                —
-                            {% endif %}
-                        </td>
-                        <td class="rv-cash-user small">
-                            {% if c.user %}
-                                {{ c.user.worker_set.last.employee.full_name|upper|default:c.user.username|upper }}
-                            {% else %}
-                                —
-                            {% endif %}
-                        </td>
-                        <td class="text-right rv-cash-amount">
-                            {% if c.type == 'S' or c.type == 'C' %}
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="rv-cash-mobile-list">
+                {% for c in section.items %}
+                <article class="rv-cash-mobile-card rv-cash-mobile-{{ c.type|lower }}">
+                    <div class="rv-cash-mobile-top">
+                        <span class="rv-cash-type-badge rv-cash-type-{{ c.type|lower }}">
+                            {% if c.type == 'A' %}<i class="fas fa-door-open"></i>
+                            {% elif c.type == 'C' %}<i class="fas fa-door-closed"></i>
+                            {% elif c.type == 'E' %}<i class="fas fa-arrow-down"></i>
+                            {% elif c.type == 'S' %}<i class="fas fa-receipt"></i>
+                            {% else %}<i class="fas fa-exchange-alt"></i>{% endif %}
+                            {{ c.get_type_display }}
+                        </span>
+                        <strong class="rv-cash-mobile-amount">
+                            {% if c.type == 'S' or c.type == 'C' or c.type == 'R' %}
                                 <span class="rv-amount-out">- S/ {{ c.total|floatformat:2 }}</span>
-                            {% elif c.type == 'E' %}
+                            {% elif c.type == 'E' or c.type == 'D' or c.type == 'A' %}
                                 <span class="rv-amount-in">+ S/ {{ c.total|floatformat:2 }}</span>
                             {% else %}
                                 <span class="rv-amount-base">S/ {{ c.total|floatformat:2 }}</span>
                             {% endif %}
-                        </td>
-                        {% if is_admin %}
-                        <td class="rv-cash-row-actions noExl">
-                            {% if c.type == 'E' or c.type == 'S' %}
-                                {% if not c.order %}
-                                <div class="rv-cash-action-group">
-                                    <button type="button" class="rv-report-action-btn btn-edit-cash-flow"
-                                            data-pk="{{ c.pk }}" title="Editar movimiento">
-                                        <i class="fas fa-edit"></i>
-                                    </button>
-                                    <button type="button" class="rv-report-action-btn rv-cash-action-delete btn-delete-cash-flow"
-                                            data-pk="{{ c.pk }}" title="Eliminar movimiento">
-                                        <i class="fas fa-trash-alt"></i>
-                                    </button>
-                                </div>
-                                {% else %}
-                                <span class="rv-cash-action-locked" title="Movimiento generado por una venta.">
-                                    <i class="fas fa-lock"></i>
-                                </span>
-                                {% endif %}
-                            {% else %}
-                                <span class="rv-cash-action-locked" title="Apertura y cierre se gestionan con los botones de caja.">
-                                    <i class="fas fa-lock"></i>
-                                </span>
-                            {% endif %}
-                        </td>
+                        </strong>
+                    </div>
+                    <p class="rv-cash-mobile-desc">{{ c.description|upper }}</p>
+                    <div class="rv-cash-mobile-meta">
+                        <span><i class="fas fa-wallet"></i> {% if c.payment_method %}{{ c.get_payment_method_display }}{% else %}Sin tipo de pago{% endif %}</span>
+                        <span><i class="fas fa-user"></i> {{ c.user_label }}</span>
+                        {% if c.reference_label and c.reference_label != "—" %}
+                        <span><i class="fas fa-file-alt"></i> {{ c.reference_label }}</span>
                         {% endif %}
-                    </tr>
+                    </div>
+                    {% if is_admin %}
+                    <div class="rv-cash-mobile-actions noExl">
+                        {% if c.type == 'E' or c.type == 'S' %}
+                            {% if not c.order %}
+                            <button type="button" class="rv-btn rv-btn-outline rv-btn-sm btn-edit-cash-flow" data-pk="{{ c.pk }}">
+                                <i class="fas fa-edit"></i> Editar
+                            </button>
+                            <button type="button" class="rv-btn rv-btn-sm rv-cash-mobile-delete btn-delete-cash-flow" data-pk="{{ c.pk }}">
+                                <i class="fas fa-trash-alt"></i> Eliminar
+                            </button>
+                            {% else %}
+                            <small class="text-muted"><i class="fas fa-lock"></i> Viene de una venta</small>
+                            {% endif %}
+                        {% else %}
+                            <small class="text-muted"><i class="fas fa-lock"></i> Use reabrir / cerrar caja</small>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </article>
                 {% endfor %}
-                </tbody>
-            </table>
-        </div>
+            </div>
+        </section>
+        {% endfor %}
     </div>
 
-    <div class="rv-cash-mobile-list">
-        {% for c in cash_flow_set %}
-        <article class="rv-cash-mobile-card rv-cash-mobile-{{ c.type|lower }}">
-            <div class="rv-cash-mobile-top">
-                <span class="rv-cash-type-badge rv-cash-type-{{ c.type|lower }}">
-                    {% if c.type == 'A' %}<i class="fas fa-door-open"></i>
-                    {% elif c.type == 'C' %}<i class="fas fa-door-closed"></i>
-                    {% elif c.type == 'E' %}<i class="fas fa-arrow-down"></i>
-                    {% elif c.type == 'S' %}<i class="fas fa-receipt"></i>
-                    {% else %}<i class="fas fa-exchange-alt"></i>{% endif %}
-                    {{ c.get_type_display }}
-                </span>
-                <strong class="rv-cash-mobile-amount">
-                    {% if c.type == 'S' or c.type == 'C' %}
-                        <span class="rv-amount-out">- S/ {{ c.total|floatformat:2 }}</span>
-                    {% elif c.type == 'E' %}
-                        <span class="rv-amount-in">+ S/ {{ c.total|floatformat:2 }}</span>
-                    {% else %}
-                        <span class="rv-amount-base">S/ {{ c.total|floatformat:2 }}</span>
-                    {% endif %}
-                </strong>
-            </div>
-            <p class="rv-cash-mobile-desc">{{ c.description|upper }}</p>
-            <div class="rv-cash-mobile-meta">
-                <span><i class="fas fa-wallet"></i> {% if c.payment_method %}{{ c.get_payment_method_display }}{% else %}Sin tipo de pago{% endif %}</span>
-                <span><i class="fas fa-user"></i>
-                    {% if c.user %}
-                        {{ c.user.worker_set.last.employee.full_name|upper|default:c.user.username|upper }}
-                    {% else %}
-                        —
-                    {% endif %}
-                </span>
-                {% if c.order %}
-                <span><i class="fas fa-file-alt"></i>
-                    {% if c.order.type_order == 'P' %}
-                        {{ c.order.client.names|default_if_none:"-" }}
-                    {% else %}
-                        {{ c.order.serial|default_if_none:"" }}-{{ c.order.correlative_sale|zfill:6|default_if_none:"" }}
-                    {% endif %}
-                </span>
-                {% endif %}
-            </div>
-            {% if is_admin %}
-            <div class="rv-cash-mobile-actions noExl">
-                {% if c.type == 'E' or c.type == 'S' %}
-                    {% if not c.order %}
-                    <button type="button" class="rv-btn rv-btn-outline rv-btn-sm btn-edit-cash-flow" data-pk="{{ c.pk }}">
-                        <i class="fas fa-edit"></i> Editar
-                    </button>
-                    <button type="button" class="rv-btn rv-btn-sm rv-cash-mobile-delete btn-delete-cash-flow" data-pk="{{ c.pk }}">
-                        <i class="fas fa-trash-alt"></i> Eliminar
-                    </button>
-                    {% else %}
-                    <small class="text-muted"><i class="fas fa-lock"></i> Viene de una venta</small>
-                    {% endif %}
-                {% else %}
-                    <small class="text-muted"><i class="fas fa-lock"></i> Use reabrir / cerrar caja</small>
-                {% endif %}
-            </div>
-            {% endif %}
-        </article>
-        {% endfor %}
+    <!-- Hidden flat table for Excel export -->
+    <div style="display:none;" aria-hidden="true">
+        <table id="cash-movements-table">
+            <thead>
+                <tr>
+                    <th>Sección</th>
+                    <th>Tipo</th>
+                    <th>Descripción</th>
+                    <th>Pago</th>
+                    <th>Referencia</th>
+                    <th>Usuario</th>
+                    <th>Monto</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for section in cash_sections %}
+                    {% for c in section.items %}
+                    <tr>
+                        <td>{{ section.label }}</td>
+                        <td>{{ c.get_type_display }}</td>
+                        <td>{{ c.description|default:""|upper }}</td>
+                        <td>{% if c.payment_method %}{{ c.get_payment_method_display }}{% else %}{% endif %}</td>
+                        <td>{{ c.reference_label }}</td>
+                        <td>{{ c.user_label }}</td>
+                        <td>{% if c.type == 'S' or c.type == 'C' or c.type == 'R' %}-{% endif %}{{ c.total|floatformat:2 }}</td>
+                    </tr>
+                    {% endfor %}
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
 </div>
 
@@ -220,9 +263,9 @@
         $('#cash-movements-table').table2excel({
             exclude: '.noExl',
             name: 'Movimientos de caja',
-            filename: 'Movimientos de caja',
+            filename: 'Movimientos de caja {{ cash_name|escapejs }} {{ report_date_display|escapejs }}',
             fileext: '.xls',
-            preserveColors: true
+            preserveColors: false
         });
     });
 </script>

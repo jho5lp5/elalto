@@ -24,6 +24,7 @@
                         <th>Teléfono</th>
                         <th>Dirección</th>
                         <th>Estado</th>
+                        <th>Permisos</th>
                         <th class="text-right">Acciones</th>
                     </tr>
                 </thead>
@@ -42,7 +43,19 @@
                                 <span class="rv-badge rv-badge-muted">Inactiva</span>
                             {% endif %}
                         </td>
+                        <td>
+                            {% if c.allow_reparto %}
+                                <span class="rv-badge rv-badge-success">Reparto activo</span>
+                            {% else %}
+                                <span class="rv-badge rv-badge-muted">Sin reparto</span>
+                            {% endif %}
+                        </td>
                         <td class="text-right">
+                            <button type="button"
+                                    class="rv-btn rv-btn-outline rv-btn-sm btn-company-permissions"
+                                    data-company-id="{{ c.id }}">
+                                <i class="fas fa-key"></i> Permisos
+                            </button>
                             <button type="button"
                                     class="rv-btn rv-btn-outline rv-btn-sm btn-edit-company"
                                     data-company-id="{{ c.id }}">
@@ -52,7 +65,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="7" class="text-center text-muted py-4">
+                        <td colspan="8" class="text-center text-muted py-4">
                             No hay empresas registradas.
                             <button type="button" class="btn btn-link p-0" id="btn-new-company-empty">Crear la primera</button>
                         </td>
@@ -89,10 +102,25 @@
         });
     }
 
+    function openCompanyPermissionsModal(companyId) {
+        const urlTmpl = '{% url "users:get_company_permissions_form" company_id=0 %}';
+        const url = urlTmpl.replace('/0/', `/${companyId}/`);
+        $.get(url, function (r) {
+            if (r.success) {
+                $('#modalCompany').html(r.grid);
+                $('#modalCompany').modal('show');
+            }
+        });
+    }
+
     $('#btn-new-company, #btn-new-company-empty').on('click', openCompanyModal);
 
     $(document).on('click', '.btn-edit-company', function () {
         openCompanyEditModal($(this).data('company-id'));
+    });
+
+    $(document).on('click', '.btn-company-permissions', function () {
+        openCompanyPermissionsModal($(this).data('company-id'));
     });
 
     $(document).on('submit', '#company-modal-form', function (e) {
@@ -106,7 +134,7 @@
         });
     });
 
-    $(document).on('submit', '#company-edit-modal-form', function (e) {
+    $(document).on('submit', '#company-edit-modal-form, #company-permissions-modal-form', function (e) {
         e.preventDefault();
         const action = $(this).data('action');
         $.post(action, $(this).serialize(), function (r) {

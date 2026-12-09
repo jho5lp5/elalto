@@ -129,6 +129,7 @@
                     <input type="text" id="e_address_destiny" class="rv-form-control text-uppercase" placeholder="Destino">
                 </div>
 
+                {% if allow_reparto %}
                 <div class="rv-form-group rv-form-group-required rv-guide-e-reparto-destiny" hidden>
                     <label for="e_delivery_destination">Destino de reparto</label>
                     <div class="rv-e-input-wrap">
@@ -147,6 +148,7 @@
                     <input type="text" id="e_address_delivery" class="rv-form-control text-uppercase"
                            placeholder="Dirección de entrega" readonly>
                 </div>
+                {% endif %}
                 <input type="hidden" id="e_ubigeo_delivery" value="">
             </div>
         </div>

@@ -26,74 +26,217 @@
     </header>
 
     {% if cash_flow_set %}
-    <div class="rv-cm-sheet">
-        <table class="rv-cm-table" id="cash-report-table">
+    <div class="rv-cm-summary">
+        <div class="rv-cm-summary-card">
+            <span class="rv-cm-summary-label">Entradas</span>
+            <strong class="rv-cm-summary-value in" id="cash-report-sum-in">S/ {{ entries_total|decimal_dot:2 }}</strong>
+        </div>
+        <div class="rv-cm-summary-card">
+            <span class="rv-cm-summary-label">Salidas</span>
+            <strong class="rv-cm-summary-value out" id="cash-report-sum-out">S/ {{ exits_total|decimal_dot:2 }}</strong>
+        </div>
+        <div class="rv-cm-summary-card is-net">
+            <span class="rv-cm-summary-label">Saldo neto</span>
+            <strong class="rv-cm-summary-value {% if net_total < 0 %}is-neg{% endif %}" id="cash-report-sum-net">
+                {% if net_total < 0 %}− {% endif %}S/ {{ net_abs|decimal_dot:2 }}
+            </strong>
+        </div>
+        <div class="rv-cm-summary-card">
+            <span class="rv-cm-summary-label">Movimientos</span>
+            <strong class="rv-cm-summary-value" id="cash-report-sum-count">{{ movement_count }}</strong>
+        </div>
+    </div>
+
+    <div class="rv-cm-groups" id="cash-report-groups">
+        {% for group in cash_groups %}
+        <section class="rv-cm-cash-group" data-group="cash">
+            <div class="rv-cm-cash-head">
+                <div class="rv-cm-cash-title">
+                    <span class="rv-cm-cash-icon"><i class="fas fa-cash-register"></i></span>
+                    <div>
+                        <h3>{{ group.cash_name }}</h3>
+                        <p>{{ group.subsidiary_name }}</p>
+                    </div>
+                </div>
+                <div class="rv-cm-cash-totals">
+                    <div class="rv-cm-pill">
+                        <span>Entradas</span>
+                        <b class="in">S/ {{ group.entries|decimal_dot:2 }}</b>
+                    </div>
+                    <div class="rv-cm-pill">
+                        <span>Salidas</span>
+                        <b class="out">S/ {{ group.exits|decimal_dot:2 }}</b>
+                    </div>
+                    <div class="rv-cm-pill is-net">
+                        <span>Neto</span>
+                        <b class="{% if group.net < 0 %}is-neg{% else %}in{% endif %}">{% if group.net < 0 %}− {% endif %}S/ {{ group.net|abs_val|decimal_dot:2 }}</b>
+                    </div>
+                    <div class="rv-cm-pill is-count">
+                        <span>Mov.</span>
+                        <b>{{ group.count }}</b>
+                    </div>
+                </div>
+            </div>
+
+            <div class="rv-cm-cash-body">
+                {% if group.payment_rows %}
+                <div class="rv-cm-payments-panel">
+                    <div class="rv-cm-panel-title">
+                        <i class="fas fa-wallet"></i>
+                        <span>Resumen por tipo de pago (caja)</span>
+                    </div>
+                    <div class="rv-cm-payments-grid">
+                        {% for p in group.payment_rows %}
+                        {% if p.count > 0 %}
+                        <div class="rv-cm-paycard">
+                            <div class="rv-cm-paycard-head">
+                                <span class="rv-cm-pay-name">{{ p.label }}</span>
+                                <span class="rv-cm-pay-count">{{ p.count }} mov.</span>
+                            </div>
+                            <div class="rv-cm-paycard-stats">
+                                {% if p.entries > 0 %}
+                                <span class="in"><small>Entradas</small><b>S/ {{ p.entries|decimal_dot:2 }}</b></span>
+                                {% endif %}
+                                {% if p.exits > 0 %}
+                                <span class="out"><small>Salidas</small><b>S/ {{ p.exits|decimal_dot:2 }}</b></span>
+                                {% endif %}
+                                <span class="net"><small>Neto</small><b class="{% if p.net < 0 %}is-neg{% endif %}">{% if p.net < 0 %}− {% endif %}S/ {{ p.net|abs_val|decimal_dot:2 }}</b></span>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+
+                {% for service in group.service_groups %}
+                <div class="rv-cm-service-block">
+                    <div class="rv-cm-service-head">
+                        <div class="rv-cm-service-title">
+                            <span class="rv-cm-service-dot rv-cm-service-dot-{{ service.key|slugify }}"></span>
+                            <h4>{{ service.label }}</h4>
+                            <span class="rv-cm-service-count">{{ service.count }} movimiento{{ service.count|pluralize }}</span>
+                        </div>
+                        <div class="rv-cm-service-totals">
+                            <span class="in">Entradas <b>S/ {{ service.entries|decimal_dot:2 }}</b></span>
+                            <span class="out">Salidas <b>S/ {{ service.exits|decimal_dot:2 }}</b></span>
+                            <span class="net">Neto <b class="{% if service.net < 0 %}is-neg{% else %}in{% endif %}">{% if service.net < 0 %}− {% endif %}S/ {{ service.net|abs_val|decimal_dot:2 }}</b></span>
+                        </div>
+                    </div>
+
+                    {% if service.payment_rows %}
+                    <div class="rv-cm-service-payments">
+                        {% for p in service.payment_rows %}
+                        {% if p.entries > 0 or p.exits > 0 %}
+                        <span class="rv-cm-mini-pay">
+                            <span class="rv-cm-mini-pay-name">{{ p.label }}</span>
+                            {% if p.entries > 0 %}<span class="rv-cm-mini-pay-val in">+ S/ {{ p.entries|decimal_dot:2 }}</span>{% endif %}
+                            {% if p.exits > 0 %}<span class="rv-cm-mini-pay-val out">− S/ {{ p.exits|decimal_dot:2 }}</span>{% endif %}
+                        </span>
+                        {% endif %}
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    <div class="rv-cm-sheet rv-cm-sheet-inner">
+                        <table class="rv-cm-table rv-cm-table-compact cash-report-table">
+                            <thead>
+                                <tr>
+                                    <th>Fecha</th>
+                                    <th>Detalle</th>
+                                    <th>Pago</th>
+                                    <th>Usuario</th>
+                                    <th class="num">Monto</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for c in service.items %}
+                                <tr class="rv-cm-row rv-cm-{{ c.flow_direction }}" data-flow="{{ c.flow_direction }}" data-amount="{{ c.total|decimal_dot:2 }}" data-service="{{ c.service_label }}" data-cash="{{ c.cash_group_name }}">
+                                    <td class="rv-cm-date" data-label="Fecha">{{ c.transaction_date|date:"d/m/Y" }}</td>
+                                    <td data-label="Detalle">
+                                        <span class="rv-cm-detail">
+                                            <span class="rv-cash-type-badge rv-cash-type-{{ c.type|lower }}">{{ c.get_type_display }}</span>
+                                            <span class="rv-cm-desc">{{ c.description|default:"—"|upper }}</span>
+                                            {% if c.reference_label and c.reference_label != "—" %}
+                                            <small>{{ c.reference_label }}</small>
+                                            {% endif %}
+                                        </span>
+                                    </td>
+                                    <td data-label="Pago">{{ c.payment_label }}</td>
+                                    <td data-label="Usuario">{{ c.user_label }}</td>
+                                    <td class="num rv-cm-amount" data-label="Monto">
+                                        {% if c.flow_direction == 'out' %}
+                                            <span class="rv-amount-out">− S/ {{ c.total|decimal_dot:2 }}</span>
+                                        {% elif c.flow_direction == 'in' %}
+                                            <span class="rv-amount-in">+ S/ {{ c.total|decimal_dot:2 }}</span>
+                                        {% else %}
+                                            <span class="rv-amount-base">S/ {{ c.total|decimal_dot:2 }}</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+        {% endfor %}
+    </div>
+
+    <!-- Flat table for Excel export (keeps all rows, all cashes) -->
+    <div class="rv-cm-export-only" style="display:none;" aria-hidden="true">
+        <table id="cash-report-table">
             <thead>
                 <tr>
                     <th>Fecha</th>
+                    <th>Sede</th>
                     <th>Caja</th>
+                    <th>Servicio</th>
+                    <th>Tipo</th>
                     <th>Detalle</th>
+                    <th>Referencia</th>
                     <th>Pago</th>
                     <th>Usuario</th>
-                    <th class="num">Monto</th>
+                    <th>Entrada</th>
+                    <th>Salida</th>
                 </tr>
             </thead>
             <tbody>
                 {% for c in cash_flow_set %}
-                    {% ifchanged c.transaction_date %}
-                    <tr class="rv-cm-day noExl">
-                        <td colspan="6">{{ c.transaction_date|date:"l, d/m/Y" }}</td>
-                    </tr>
-                    {% endifchanged %}
-                    <tr class="rv-cm-row rv-cm-{{ c.flow_direction }}" data-flow="{{ c.flow_direction }}" data-amount="{{ c.total|decimal_dot:2 }}">
-                        <td class="rv-cm-date" data-label="Fecha">{{ c.transaction_date|date:"d/m/Y" }}</td>
-                        <td data-label="Caja">
-                            <span class="rv-cm-stack">
-                                <strong>{{ c.cash.name|default:"—" }}</strong>
-                                <small>{{ c.cash.subsidiary.name|default:"Sin sede" }}</small>
-                            </span>
-                        </td>
-                        <td data-label="Detalle">
-                            <span class="rv-cm-detail">
-                                <span class="rv-cash-type-badge rv-cash-type-{{ c.type|lower }}">{{ c.get_type_display }}</span>
-                                <span class="rv-cm-desc">{{ c.description|default:"—"|upper }}</span>
-                                {% if c.reference_label and c.reference_label != "—" %}
-                                <small>{{ c.reference_label }}</small>
-                                {% endif %}
-                            </span>
-                        </td>
-                        <td data-label="Pago">{% if c.payment_method %}{{ c.get_payment_method_display }}{% else %}—{% endif %}</td>
-                        <td data-label="Usuario">{{ c.user_label }}</td>
-                        <td class="num rv-cm-amount" data-label="Monto">
-                            {% if c.flow_direction == 'out' %}
-                                <span class="rv-amount-out">− S/ {{ c.total|decimal_dot:2 }}</span>
-                            {% elif c.flow_direction == 'in' %}
-                                <span class="rv-amount-in">+ S/ {{ c.total|decimal_dot:2 }}</span>
-                            {% else %}
-                                <span class="rv-amount-base">S/ {{ c.total|decimal_dot:2 }}</span>
-                            {% endif %}
-                        </td>
-                    </tr>
-                {% endfor %}
-                <tr class="rv-cm-total-row">
-                    <td colspan="6">
-                        <div class="rv-cm-total">
-                            <div class="rv-cm-total-main">
-                                <span>Total</span>
-                                <strong id="cash-report-foot-net" class="{% if net_total < 0 %}is-neg{% endif %}">
-                                    {% if net_total < 0 %}− {% endif %}S/ {{ net_abs|decimal_dot:2 }}
-                                </strong>
-                            </div>
-                            <div class="rv-cm-total-parts">
-                                <span>Entradas <b id="cash-report-foot-in" class="in">S/ {{ entries_total|decimal_dot:2 }}</b></span>
-                                <span>Salidas <b id="cash-report-foot-out" class="out">S/ {{ exits_total|decimal_dot:2 }}</b></span>
-                                <span id="cash-report-foot-count">{{ movement_count }} movimiento{{ movement_count|pluralize }}</span>
-                            </div>
-                        </div>
-                    </td>
+                <tr>
+                    <td>{{ c.transaction_date|date:"d/m/Y" }}</td>
+                    <td>{{ c.cash_group_subsidiary }}</td>
+                    <td>{{ c.cash_group_name }}</td>
+                    <td>{{ c.service_label }}</td>
+                    <td>{{ c.get_type_display }}</td>
+                    <td>{{ c.description|default:"—"|upper }}</td>
+                    <td>{{ c.reference_label }}</td>
+                    <td>{{ c.payment_label }}</td>
+                    <td>{{ c.user_label }}</td>
+                    <td>{% if c.flow_direction == 'in' %}{{ c.total|decimal_dot:2 }}{% endif %}</td>
+                    <td>{% if c.flow_direction == 'out' %}{{ c.total|decimal_dot:2 }}{% endif %}</td>
                 </tr>
+                {% endfor %}
             </tbody>
         </table>
+    </div>
+
+    <div class="rv-cm-grand-total">
+        <div class="rv-cm-total">
+            <div class="rv-cm-total-main">
+                <span>Total general</span>
+                <strong id="cash-report-foot-net" class="{% if net_total < 0 %}is-neg{% endif %}">
+                    {% if net_total < 0 %}− {% endif %}S/ {{ net_abs|decimal_dot:2 }}
+                </strong>
+            </div>
+            <div class="rv-cm-total-parts">
+                <span>Entradas <b id="cash-report-foot-in" class="in">S/ {{ entries_total|decimal_dot:2 }}</b></span>
+                <span>Salidas <b id="cash-report-foot-out" class="out">S/ {{ exits_total|decimal_dot:2 }}</b></span>
+                <span id="cash-report-foot-count">{{ movement_count }} movimiento{{ movement_count|pluralize }}</span>
+            </div>
+        </div>
     </div>
     {% else %}
     <div class="rv-report-empty">
@@ -118,46 +261,39 @@
         var entries = 0;
         var exits = 0;
         var count = 0;
-        $('#cash-report-table tbody tr.rv-cm-row').each(function () {
+
+        $('.rv-cm-row').each(function () {
             var $row = $(this);
             var visible = !q || $row.text().toLowerCase().indexOf(q) > -1;
             $row.toggleClass('rv-cm-hidden', !visible);
-            if (!visible) {
-                return;
-            }
+            if (!visible) { return; }
             count += 1;
-            var amount = parseFloat($row.attr('data-amount'));
-            if (isNaN(amount)) {
-                amount = 0;
-            }
-            if ($row.attr('data-flow') === 'out') {
-                exits += amount;
-            } else if ($row.attr('data-flow') === 'in') {
-                entries += amount;
-            }
+            var amount = parseFloat($row.attr('data-amount')) || 0;
+            if ($row.attr('data-flow') === 'out') { exits += amount; }
+            else if ($row.attr('data-flow') === 'in') { entries += amount; }
         });
-        $('#cash-report-table tbody tr.rv-cm-day').each(function () {
-            var $day = $(this);
-            var hasVisible = false;
-            var $next = $day.next();
-            while ($next.length && !$next.hasClass('rv-cm-day') && !$next.hasClass('rv-cm-total-row')) {
-                if ($next.hasClass('rv-cm-row') && !$next.hasClass('rv-cm-hidden')) {
-                    hasVisible = true;
-                    break;
-                }
-                $next = $next.next();
-            }
-            $day.toggleClass('rv-cm-hidden', !!q && !hasVisible);
+
+        // hide empty service blocks / cash groups when filtering
+        $('.rv-cm-service-block').each(function () {
+            var $b = $(this);
+            var has = $b.find('.rv-cm-row').not('.rv-cm-hidden').length > 0;
+            $b.toggleClass('rv-cm-hidden', !has);
         });
+        $('.rv-cm-cash-group').each(function () {
+            var $g = $(this);
+            var has = $g.find('.rv-cm-row').not('.rv-cm-hidden').length > 0;
+            $g.toggleClass('rv-cm-hidden', !has);
+        });
+
         var net = entries - exits;
-        $('#cash-report-foot-in').text(money(entries).replace('− ', ''));
-        $('#cash-report-foot-out').text(money(exits).replace('− ', ''));
-        var $net = $('#cash-report-foot-net');
+        $('#cash-report-foot-in, #cash-report-sum-in').text(money(entries).replace('− ', ''));
+        $('#cash-report-foot-out, #cash-report-sum-out').text(money(exits).replace('− ', ''));
+        var $net = $('#cash-report-foot-net, #cash-report-sum-net');
         $net.text(money(net));
         $net.toggleClass('is-neg', net < 0);
         var label = count + (count === 1 ? ' movimiento' : ' movimientos');
-        $('#cash-report-count').text(label);
-        $('#cash-report-foot-count').text(label);
+        $('#cash-report-count, #cash-report-foot-count').text(label);
+        $('#cash-report-sum-count').text(count);
     }
 
     $('#cash-report-search').on('input', refreshList);
@@ -169,7 +305,7 @@
                 name: 'Movimientos de caja',
                 filename: '{{ excel_filename|escapejs }}',
                 fileext: '.xls',
-                preserveColors: true
+                preserveColors: false
             });
         }
     });

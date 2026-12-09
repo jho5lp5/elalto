@@ -10,7 +10,7 @@ from django.core import serializers
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
 from django.db.models import Prefetch, Q, Sum
-from django.http import JsonResponse
+from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import render, redirect
 from django.template import loader
 from django.urls import reverse, reverse_lazy
@@ -700,13 +700,26 @@ def new_guide(request):
             'serial': get_serial_service(subsidiary_obj, company_rotation_obj, 'E', doc_type) or '',
             'correlative': get_correlative_service(subsidiary_obj, company_rotation_obj, 'E', doc_type) or '',
         }
+    allow_reparto = bool(company_rotation_obj and company_rotation_obj.allow_reparto)
+    choices_type_guide = [
+        item for item in OrderCommodity._meta.get_field('type_guide').choices
+        if allow_reparto or item[0] != 'R'
+    ]
+    delivery_destinations = (
+        DeliveryDestination.objects.filter(
+            is_enabled=True,
+        ).select_related('district').order_by('name')
+        if allow_reparto
+        else DeliveryDestination.objects.none()
+    )
     return render(request, 'comercial/guide.html', {
         'document_types': document_types,
         'subsidiaries': Subsidiary.objects.all().order_by('id'),
         'subsidiary_origin': subsidiary_obj,
         'choices_type_payments': Order._meta.get_field('way_to_pay').choices,
         'choices_payment_methods': PAYMENT_METHOD_CHOICES,
-        'choices_type_guide': OrderCommodity._meta.get_field('type_guide').choices,
+        'choices_type_guide': choices_type_guide,
+        'allow_reparto': allow_reparto,
         'cash_set': cash_set,
         'open_cash_id': open_cash.id if open_cash else None,
         'date': formatdate,
@@ -716,9 +729,7 @@ def new_guide(request):
         'service_docs': service_docs,
         'service_docs_json': json.dumps(service_docs),
         'units': Unit.objects.filter(is_enabled=True).order_by('id'),
-        'delivery_destinations': DeliveryDestination.objects.filter(
-            is_enabled=True,
-        ).select_related('district').order_by('name'),
+        'delivery_destinations': delivery_destinations,
     })
 
 
@@ -790,6 +801,11 @@ def create_order(request):
             subsidiary_origin_obj = Subsidiary.objects.get(id=subsidiary_origin)
 
         if type_guide == 'R':
+            if not (company_obj and company_obj.allow_reparto):
+                return JsonResponse(
+                    {'message': 'La empresa no tiene habilitado el permiso de encomiendas de reparto.'},
+                    status=HTTPStatus.FORBIDDEN,
+                )
             if not delivery_destination_id or delivery_destination_id in ('0', 'None'):
                 return JsonResponse(
                     {'message': 'En reparto debe seleccionar un destino de reparto.'},
@@ -1454,6 +1470,37 @@ def get_programming_query_list(request):
         }, status=HTTPStatus.OK)
 
 
+def _general_commodity_report_context(request, subsidiary_obj, start_date, end_date, service_type, user_selected, way_to_pay, destiny):
+    order_set = Order.objects.filter(
+        subsidiary=subsidiary_obj,
+        type_order='E',
+        transfer_date__range=[start_date, end_date],
+    ).exclude(encomienda__type_guide='R')
+    if service_type and service_type.upper() not in ('T', 'ALL'):
+        order_set = order_set.filter(service_type=service_type)
+    if user_selected.isdigit():
+        order_set = order_set.filter(user_id=int(user_selected))
+    if way_to_pay and way_to_pay.upper() not in ('T', 'ALL'):
+        order_set = order_set.filter(way_to_pay=way_to_pay)
+    if destiny.isdigit():
+        order_set = order_set.filter(encomienda__office_destination_id=int(destiny))
+
+    order_set = prefetch_orders_for_report(order_set).order_by('-transfer_date', '-id')
+    order_dict = get_order_comodity_values(order_set=order_set)
+
+    recaudo_rows = _recaudo_rows(_recaudos_cashflows_for_subsidiary(subsidiary_obj, start_date, end_date))
+    recaudo_total = _recaudos_total(recaudo_rows)
+
+    context = _report_grid_context(order_dict, start_date, end_date, user_selected, way_to_pay, destiny)
+    context.update({
+        'recaudo_rows': recaudo_rows,
+        'recaudo_count': len(recaudo_rows),
+        'recaudo_total': recaudo_total,
+        'subsidiary': subsidiary_obj,
+    })
+    return context, order_dict, recaudo_rows
+
+
 def report_comodity_grid(request):
     if request.method == 'GET':
         user_obj = request.user
@@ -1483,7 +1530,7 @@ def report_comodity_grid(request):
         subsidiary_obj = get_subsidiary_by_user(request.user)
 
         # Base: encomiendas OFICINA emitidas en la sede (REPARTO va a su propio reporte).
-        # "Todos" llega vacío / T / ALL → NO se agrega ese filtro.
+        # "Todos" llega vac�o / T / ALL  NO se agrega ese filtro.
         order_set = Order.objects.filter(
             subsidiary=subsidiary_obj,
             type_order='E',
@@ -1513,6 +1560,55 @@ def report_comodity_grid(request):
                 'grid': (
                     '<div class="rv-report-empty"><i class="fas fa-inbox"></i>'
                     f'<p>No hay encomiendas emitidas en <strong>{subsidiary_obj.name}</strong> '
+                    f'del {start_date} al {end_date}.</p></div>'
+                ),
+            }, status=HTTPStatus.OK)
+
+        return JsonResponse({'grid': tpl.render(context, request)}, status=HTTPStatus.OK)
+
+
+def report_general_comodity_grid(request):
+    if request.method == 'GET':
+        user_obj = request.user
+        subsidiary_obj = get_subsidiary_by_user(user_obj)
+        date_now = datetime.now().strftime("%Y-%m-%d")
+        subsidiaries_set = Subsidiary.objects.all().exclude(id=subsidiary_obj.id)
+        user_set = UserSubsidiary.objects.filter(
+            subsidiary=subsidiary_obj, rol__in=['A', 'O'], user__is_active=True
+        ).select_related('user')
+
+        return render(request, 'comercial/report_general_services.html', {
+            'date_now': date_now,
+            'subsidiaries_set': subsidiaries_set,
+            'user_set': user_set,
+            'subsidiary': subsidiary_obj,
+            'service_types': SERVICE_TYPE_CHOICES,
+            'way_to_pay_choices': WAY_TO_PAY_CHOICES,
+        })
+
+    if request.method == 'POST':
+        start_date = (request.POST.get('start-date') or '').strip()
+        end_date = (request.POST.get('end-date') or '').strip()
+        service_type = (request.POST.get('service_type') or '').strip()
+        user_selected = (request.POST.get('user') or '').strip()
+        way_to_pay = (request.POST.get('way_to_pay') or '').strip()
+        destiny = (request.POST.get('destiny') or '').strip()
+        subsidiary_obj = get_subsidiary_by_user(request.user)
+
+        context, order_dict, recaudo_rows = _general_commodity_report_context(
+            request, subsidiary_obj, start_date, end_date, service_type, user_selected, way_to_pay, destiny,
+        )
+        tpl = loader.get_template('comercial/report_general_services_grid.html')
+
+        if not order_dict and not recaudo_rows:
+            return JsonResponse({
+                'error': (
+                    f'No hay encomiendas ni recaudos en {subsidiary_obj.name} '
+                    f'del {start_date} al {end_date}.'
+                ),
+                'grid': (
+                    '<div class="rv-report-empty"><i class="fas fa-inbox"></i>'
+                    f'<p>No hay encomiendas ni recaudos en <strong>{subsidiary_obj.name}</strong> '
                     f'del {start_date} al {end_date}.</p></div>'
                 ),
             }, status=HTTPStatus.OK)
@@ -1792,6 +1888,14 @@ def reparto_report(request):
     company_obj = user_obj.companyuser.company_rotation
     date_now = timezone.localdate()
 
+    if not (company_obj and company_obj.allow_reparto):
+        if request.method == 'GET':
+            return HttpResponseForbidden('La empresa no tiene habilitado el permiso de encomiendas de reparto.')
+        return JsonResponse(
+            {'error': 'La empresa no tiene habilitado el permiso de encomiendas de reparto.'},
+            status=HTTPStatus.FORBIDDEN,
+        )
+
     if request.method == 'GET':
         return render(request, 'comercial/reparto_report.html', {
             'date_now': date_now.strftime('%Y-%m-%d'),
@@ -1863,6 +1967,12 @@ TOTAL_REPORT_GROUPS = (
 )
 
 
+def _active_total_report_groups(company_obj):
+    if company_obj and company_obj.allow_reparto:
+        return TOTAL_REPORT_GROUPS
+    return tuple(group for group in TOTAL_REPORT_GROUPS if group['code'] != 'R')
+
+
 def _normalize_type_guide_filter(value):
     raw = (value or '').strip().upper()
     return raw if raw in ('O', 'R') else ''
@@ -1878,10 +1988,11 @@ def _total_report_orders(
     La partición por tipo de guía se hace en Python para que ambos grupos provengan
     de una sola consulta y los totales sean consistentes entre ellos.
     """
+    active_groups = _active_total_report_groups(company_obj)
     orders = Order.objects.filter(
         type_order='E',
         company=company_obj,
-        encomienda__type_guide__in=[group['code'] for group in TOTAL_REPORT_GROUPS],
+        encomienda__type_guide__in=[group['code'] for group in active_groups],
     )
     if dni:
         orders = orders.filter(
@@ -2009,10 +2120,10 @@ def _total_report_group_totals(rows):
     }
 
 
-def _total_report_group_rows(rows):
+def _total_report_group_rows(rows, company_obj=None):
     """Agrupa las filas por tipo de guía conservando el orden de TOTAL_REPORT_GROUPS."""
     grouped = []
-    for group in TOTAL_REPORT_GROUPS:
+    for group in _active_total_report_groups(company_obj):
         items = [row for row in rows if row.get('type_guide') == group['code']]
         grouped.append(dict(group, rows=items, **_total_report_group_totals(items)))
     return grouped
@@ -2028,19 +2139,24 @@ def total_commodity_report(request):
     if request.method == 'GET':
         # Arranca en el dia de hoy y acotado a la sede del usuario: es el uso
         # mas frecuente y el rango se amplía desde ahi si hace falta.
-        subsidiaries_set = Subsidiary.objects.filter(
-            serials__company=company_obj, is_enabled=True,
-        ).distinct()
         # La sede activa siempre debe poder quedar seleccionada, aunque este
         # deshabilitada o aun no tenga serie para la empresa.
-        if subsidiary_obj and not subsidiaries_set.filter(id=subsidiary_obj.id).exists():
-            subsidiaries_set = subsidiaries_set | Subsidiary.objects.filter(id=subsidiary_obj.id)
+        subsidiary_filter = Q(serials__company=company_obj, is_enabled=True)
+        if subsidiary_obj:
+            subsidiary_filter |= Q(id=subsidiary_obj.id)
+        subsidiaries_set = Subsidiary.objects.filter(subsidiary_filter).distinct()
 
+        allow_reparto = bool(company_obj and company_obj.allow_reparto)
+        type_guide_choices = [
+            item for item in GUIDE_TYPE_CHOICES
+            if allow_reparto or item[0] != 'R'
+        ]
         return render(request, 'comercial/total_commodity_report.html', {
             'date_now': date_now.strftime('%Y-%m-%d'),
             'subsidiary': subsidiary_obj,
             'company': company_obj,
-            'type_guide_choices': GUIDE_TYPE_CHOICES,
+            'allow_reparto': allow_reparto,
+            'type_guide_choices': type_guide_choices,
             'way_to_pay_choices': WAY_TO_PAY_CHOICES,
             'subsidiaries_set': subsidiaries_set.order_by('name'),
             'user_set': UserSubsidiary.objects.filter(
@@ -2085,7 +2201,7 @@ def total_commodity_report(request):
     ))
 
     rows = _total_report_row_values(order_set, subsidiary_obj)
-    groups = _total_report_group_rows(rows)
+    groups = _total_report_group_rows(rows, company_obj)
     grand_total_cash = sum((group['total_cash'] for group in groups), decimal.Decimal('0.00'))
     grand_total_destination = sum(
         (group['total_destination'] for group in groups), decimal.Decimal('0.00'),
@@ -3324,6 +3440,2114 @@ def _order_service_label(order_obj):
     if (order_obj.order_serial or '').strip() and (order_obj.order_correlative or '').strip():
         return f'{order_obj.order_serial}-{order_obj.order_correlative}'
     return f'OS-{order_obj.id}'
+
+
+
+def _money_value(value):
+    if value is None:
+        return decimal.Decimal('0.00')
+    return decimal.Decimal(value).quantize(decimal.Decimal('0.00'), rounding=decimal.ROUND_HALF_EVEN)
+
+
+def _payment_method_label_local(method):
+    mapping = {
+        'E': 'EFECTIVO',
+        'T': 'TARJETA',
+        'Y': 'YAPE',
+        'R': 'TRANSFERENCIA',
+        'D': 'DEPOSITO',
+        'P': 'PLIN',
+    }
+    code = (method or '').strip().upper()
+    if not code:
+        return 'SIN ESPECIFICAR'
+    return mapping.get(code, code)
+
+
+def _user_display_name(user_obj):
+    if not user_obj:
+        return '-'
+    try:
+        worker = user_obj.worker_set.select_related('employee').last()
+        if worker and worker.employee_id and (worker.employee.full_name or '').strip():
+            return worker.employee.full_name.strip().upper()
+    except Exception:
+        pass
+    full = (user_obj.get_full_name() or '').strip()
+    return (full or user_obj.username or '-').upper()
+
+
+def _recaudos_cashflows_for_subsidiary(subsidiary_obj, start_date, end_date):
+    """Cobros realizados en esta sede por encomiendas emitidas en otras sedes."""
+    return CashFlow.objects.filter(
+        cash__subsidiary=subsidiary_obj,
+        type='E',
+        order__type_order='E',
+        order__isnull=False,
+        transaction_date__range=[start_date, end_date],
+    ).exclude(
+        order__subsidiary=subsidiary_obj,
+    ).select_related(
+        'order', 'order__subsidiary', 'order__user', 'order__company', 'order__orderbill',
+        'order__encomienda__office_destination', 'order__encomienda__office_origin',
+        'order__encomienda__delivery_destination', 'order__client', 'cash', 'user',
+    ).prefetch_related(
+        Prefetch('order__orderdetail_set', queryset=OrderDetail.objects.select_related('unit')),
+        Prefetch('order__orderaction_set', queryset=OrderAction.objects.select_related('client', 'order_addressee')),
+    ).order_by('transaction_date', 'id')
+
+
+def _recaudo_rows(cashflow_qs):
+    rows = []
+    seen = set()
+    for cf in cashflow_qs:
+        order = cf.order
+        if not order:
+            continue
+        key = cf.id
+        if key in seen:
+            continue
+        seen.add(key)
+
+        sender = ''
+        addressee = ''
+        for oa in order.orderaction_set.all():
+            if oa.type == 'R' and not sender:
+                sender = (oa.client.names if oa.client_id else (oa.order_addressee.names if oa.order_addressee_id else '')) or ''
+            elif oa.type == 'D' and not addressee:
+                addressee = (oa.client.names if oa.client_id else (oa.order_addressee.names if oa.order_addressee_id else '')) or ''
+
+        detail = ''
+        detail_obj = next(iter(order.orderdetail_set.all()), None)
+        if detail_obj:
+            detail = (detail_obj.description or '').strip()
+
+        origin_name = ''
+        encomienda = getattr(order, 'encomienda', None)
+        if encomienda and encomienda.office_origin_id:
+            origin_name = encomienda.office_origin.name or encomienda.office_origin.short_name or ''
+        elif order.subsidiary_id:
+            origin_name = order.subsidiary.name or ''
+
+        collector = _user_display_name(cf.user) if cf.user_id else _user_display_name(order.user)
+        amount = _money_value(cf.total)
+        doc_label = '-'
+        if (order.serial or '').strip() and order.correlative_sale:
+            doc_label = f"{order.serial}-{str(order.correlative_sale).zfill(6)}"
+        elif order.correlative_sale:
+            doc_label = str(order.correlative_sale).zfill(6)
+
+        rows.append({
+            'id': cf.id,
+            'order_id': order.id,
+            'date': cf.transaction_date,
+            'order_service_number': _order_service_label(order),
+            'serial': order.serial or '',
+            'correlative_sale': order.correlative_sale or '',
+            'document_label': doc_label,
+            'sender': (sender or '-').upper(),
+            'addressee': (addressee or '-').upper(),
+            'detail': (detail or '-').upper(),
+            'origin': (origin_name or '-').upper(),
+            'collector': collector or '-',
+            'payment_method': _payment_method_label_local(cf.payment_method),
+            'total': amount,
+            'total_display': f"{amount:.2f}",
+            'status': order.status,
+        })
+    return rows
+
+
+def _recaudos_total(rows):
+    total = decimal.Decimal('0.00')
+    for row in rows:
+        if row.get('status') == 'A':
+            continue
+        total += _money_value(row.get('total'))
+    return total.quantize(decimal.Decimal('0.00'), rounding=decimal.ROUND_HALF_EVEN)
+
+def report_comodity_grid(request):
+    if request.method == 'GET':
+        user_obj = request.user
+        subsidiary_obj = get_subsidiary_by_user(user_obj)
+        date_now = datetime.now().strftime("%Y-%m-%d")
+        subsidiaries_set = Subsidiary.objects.all().exclude(id=subsidiary_obj.id)
+        user_set = UserSubsidiary.objects.filter(
+            subsidiary=subsidiary_obj, rol__in=['A', 'O'], user__is_active=True
+        ).select_related('user')
+
+        return render(request, 'comercial/report_services.html', {
+            'date_now': date_now,
+            'subsidiaries_set': subsidiaries_set,
+            'user_set': user_set,
+            'subsidiary': subsidiary_obj,
+            'service_types': SERVICE_TYPE_CHOICES,
+            'way_to_pay_choices': WAY_TO_PAY_CHOICES,
+        })
+
+    if request.method == 'POST':
+        start_date = (request.POST.get('start-date') or '').strip()
+        end_date = (request.POST.get('end-date') or '').strip()
+        service_type = (request.POST.get('service_type') or '').strip()
+        user_selected = (request.POST.get('user') or '').strip()
+        way_to_pay = (request.POST.get('way_to_pay') or '').strip()
+        destiny = (request.POST.get('destiny') or '').strip()
+        subsidiary_obj = get_subsidiary_by_user(request.user)
+
+        # Base: encomiendas OFICINA emitidas en la sede (REPARTO va a su propio reporte).
+        # "Todos" llega vacío / T / ALL → NO se agrega ese filtro.
+        order_set = Order.objects.filter(
+            subsidiary=subsidiary_obj,
+            type_order='E',
+            transfer_date__range=[start_date, end_date],
+        ).exclude(encomienda__type_guide='R')
+        if service_type and service_type.upper() not in ('T', 'ALL'):
+            order_set = order_set.filter(service_type=service_type)
+        if user_selected.isdigit():
+            order_set = order_set.filter(user_id=int(user_selected))
+        if way_to_pay and way_to_pay.upper() not in ('T', 'ALL'):
+            order_set = order_set.filter(way_to_pay=way_to_pay)
+        if destiny.isdigit():
+            order_set = order_set.filter(encomienda__office_destination_id=int(destiny))
+
+        order_set = prefetch_orders_for_report(order_set).order_by('-transfer_date', '-id')
+        order_dict = get_order_comodity_values(order_set=order_set)
+        tpl = loader.get_template('comercial/report_services_grid.html')
+        context = _report_grid_context(
+            order_dict, start_date, end_date, user_selected, way_to_pay, destiny,
+        )
+        if not order_dict:
+            return JsonResponse({
+                'error': (
+                    f'No hay encomiendas emitidas en {subsidiary_obj.name} '
+                    f'del {start_date} al {end_date}.'
+                ),
+                'grid': (
+                    '<div class="rv-report-empty"><i class="fas fa-inbox"></i>'
+                    f'<p>No hay encomiendas emitidas en <strong>{subsidiary_obj.name}</strong> '
+                    f'del {start_date} al {end_date}.</p></div>'
+                ),
+            }, status=HTTPStatus.OK)
+
+        return JsonResponse({'grid': tpl.render(context, request)}, status=HTTPStatus.OK)
+
+
+def _destination_recipient(order_obj):
+    """Destinatario principal usado para la búsqueda y el comprobante."""
+    with_client = order_obj.orderaction_set.filter(type='D', client__isnull=False).select_related(
+        'client',
+    ).prefetch_related(
+        'client__clienttype_set__document_type',
+        'client__clientaddress_set',
+    ).first()
+    if with_client:
+        return with_client
+    return order_obj.orderaction_set.filter(type='D').select_related(
+        'client', 'order_addressee',
+    ).prefetch_related(
+        'client__clienttype_set__document_type',
+        'client__clientaddress_set',
+    ).first()
+
+
+def _order_sender(order_obj):
+    """Remitente principal de la encomienda."""
+    return order_obj.orderaction_set.filter(type='R').select_related(
+        'client', 'order_addressee',
+    ).prefetch_related(
+        'client__clienttype_set__document_type',
+    ).first()
+
+
+def _client_party_payload(action):
+    """Datos legibles de remitente/destinatario para modales de recepción."""
+    if not action:
+        return {'names': '', 'document_type': '', 'document_number': '', 'phone': ''}
+    client = action.client if action.client_id else None
+    if client:
+        client_type = client.clienttype_set.select_related('document_type').first()
+        return {
+            'names': (client.names or '').upper(),
+            'document_type': client_type.document_type_id if client_type else '',
+            'document_number': client_type.document_number if client_type else '',
+            'phone': client.phone or '',
+        }
+    addressee = action.order_addressee if action.order_addressee_id else None
+    return {
+        'names': ((addressee.names if addressee else '') or '').upper(),
+        'document_type': '',
+        'document_number': '',
+        'phone': (addressee.phone if addressee else '') or '',
+    }
+
+
+def _normalize_delivery_filter(value):
+    raw = (value or 'pending').strip().lower()
+    if raw in ('delivered', 'entregadas', 'e'):
+        return 'delivered'
+    if raw in ('all', 'todas', 't'):
+        return 'all'
+    return 'pending'
+
+
+def _orders_in_local_date_range(start_date, end_date):
+    """
+    Incluye la orden si la fecha de traslado O la fecha local de registro
+    caen en el rango (ambos extremos inclusive).
+
+    Evita perder encomiendas creadas un día con traslado al día siguiente:
+    create_at se guarda en UTC y transfer_date puede diferir del día de emisión.
+    """
+    tz = timezone.get_current_timezone()
+    start_dt = timezone.make_aware(datetime.combine(start_date, time.min), tz)
+    end_dt = timezone.make_aware(datetime.combine(end_date, time.max), tz)
+    return Q(transfer_date__range=[start_date, end_date]) | Q(
+        create_at__range=(start_dt, end_dt),
+    )
+
+
+def _apply_reception_type_commodity(encomienda, type_commodity):
+    """Actualiza type_commodity y alinea status_transport cuando se entrega."""
+    code = (type_commodity or '').strip().upper()
+    valid_codes = {choice[0] for choice in TYPE_COMMODITY_CHOICES}
+    if code not in valid_codes:
+        raise ValueError('Seleccione un estado de encomienda válido.')
+    encomienda.type_commodity = code
+    update_fields = ['type_commodity']
+    if code == 'E':
+        encomienda.status_transport = 'E'
+        update_fields.append('status_transport')
+    encomienda.save(update_fields=update_fields)
+    return code
+
+
+def _reception_orders(
+    subsidiary_obj, company_obj, start_date=None, end_date=None, dni='', delivery_filter='pending',
+):
+    # Solo OFICINA: REPARTO no tiene office_destination y usa el reporte de reparto.
+    orders = Order.objects.filter(
+        type_order='E',
+        company=company_obj,
+        encomienda__office_destination=subsidiary_obj,
+    ).exclude(encomienda__type_guide='R')
+    if dni:
+        orders = orders.filter(
+            orderaction__type='D',
+            orderaction__client__clienttype__document_number=dni,
+        )
+    elif start_date and end_date:
+        orders = orders.filter(_orders_in_local_date_range(start_date, end_date))
+
+    delivery_filter = _normalize_delivery_filter(delivery_filter)
+    if delivery_filter == 'delivered':
+        orders = orders.filter(encomienda__type_commodity='E')
+    elif delivery_filter == 'pending':
+        orders = orders.filter(encomienda__type_commodity='S')
+
+    return prefetch_orders_for_report(
+        orders.select_related('orderbill').distinct()
+    ).order_by('-transfer_date', '-id')
+
+
+def _reception_order_values(order_set):
+    rows = get_order_comodity_values(order_set)
+    orders_by_id = {order.id: order for order in order_set}
+    for row in rows:
+        order_obj = orders_by_id[row['id']]
+        encomienda = order_obj.encomienda
+        recipient_action = _destination_recipient(order_obj)
+        recipient = recipient_action.client if recipient_action else None
+        client_type = recipient.clienttype_set.select_related('document_type').first() if recipient else None
+        order_bill = getattr(order_obj, 'orderbill', None)
+        origin_office = encomienda.office_origin
+        type_commodity = encomienda.type_commodity or 'S'
+        can_collect = (
+            order_obj.status != 'A'
+            and order_obj.way_to_pay == 'D'
+            and order_bill is None
+        )
+        is_delivered = type_commodity == 'E'
+        row.update({
+            'origin_office': (
+                (origin_office.name or origin_office.short_name) if origin_office else '—'
+            ),
+            'recipient_document': client_type.document_number if client_type else '',
+            'recipient_document_type': client_type.document_type_id if client_type else '',
+            'recipient_phone': recipient.phone if recipient else '',
+            'status_transport_code': encomienda.status_transport,
+            'status_transport_label': encomienda.get_status_transport_display(),
+            'type_commodity': type_commodity,
+            'type_commodity_label': encomienda.get_type_commodity_display(),
+            'is_cash': order_obj.way_to_pay == 'C',
+            'is_delivered': is_delivered,
+            'can_collect': can_collect,
+            'bill_pdf_available': order_bill is not None and order_bill.status == 'E',
+        })
+    return rows
+
+
+def reception_report(request):
+    """Reporte de encomiendas cuyo destino es la sede activa del usuario."""
+    user_obj = request.user
+    subsidiary_obj = get_subsidiary_by_user(user_obj)
+    company_obj = user_obj.companyuser.company_rotation
+    date_now = timezone.localdate()
+
+    if request.method == 'GET':
+        return render(request, 'comercial/reception_report.html', {
+            'date_now': date_now.strftime('%Y-%m-%d'),
+            'month_start': date_now.replace(day=1).strftime('%Y-%m-%d'),
+            'subsidiary': subsidiary_obj,
+            'type_commodity_choices': TYPE_COMMODITY_CHOICES,
+        })
+
+    start_date_raw = (request.POST.get('start-date') or '').strip()
+    end_date_raw = (request.POST.get('end-date') or '').strip()
+    dni = ''.join(ch for ch in (request.POST.get('dni') or '').strip() if ch.isdigit())
+    delivery_filter = _normalize_delivery_filter(request.POST.get('delivery-status'))
+
+    if dni and len(dni) != 8:
+        return JsonResponse(
+            {'error': 'El DNI del destinatario debe contener exactamente 8 dígitos.'},
+            status=HTTPStatus.BAD_REQUEST,
+        )
+
+    start_date = end_date = None
+    if not dni:
+        try:
+            start_date = date.fromisoformat(start_date_raw)
+            end_date = date.fromisoformat(end_date_raw)
+        except ValueError:
+            return JsonResponse(
+                {'error': 'Seleccione un rango de fechas válido o ingrese el DNI del destinatario.'},
+                status=HTTPStatus.BAD_REQUEST,
+            )
+        if start_date > end_date:
+            return JsonResponse(
+                {'error': 'La fecha inicial no puede ser posterior a la fecha final.'},
+                status=HTTPStatus.BAD_REQUEST,
+            )
+
+    order_set = list(_reception_orders(
+        subsidiary_obj, company_obj, start_date, end_date, dni, delivery_filter,
+    ))
+    rows = _reception_order_values(order_set)
+    grid = loader.get_template('comercial/reception_report_grid.html').render({
+        'order_set': rows,
+        'count': len(rows),
+        'subsidiary': subsidiary_obj,
+        'dni': dni,
+        'f1': start_date,
+        'f2': end_date,
+        'delivery_filter': delivery_filter,
+    }, request)
+    return JsonResponse({'grid': grid, 'count': len(rows)}, status=HTTPStatus.OK)
+
+
+def _reparto_orders(
+    subsidiary_obj, company_obj, start_date=None, end_date=None, dni='', delivery_filter='pending',
+):
+    """
+    Encomiendas REPARTO de la empresa: las emitidas en esta sede y las
+    recibidas de otras. El cobro/entrega en destino sigue restringido a
+    origen distinto (ver _order_is_accessible_for_destination_actions).
+    """
+    orders = Order.objects.filter(
+        type_order='E',
+        company=company_obj,
+        encomienda__type_guide='R',
+    )
+    if dni:
+        orders = orders.filter(
+            orderaction__type='D',
+            orderaction__client__clienttype__document_number=dni,
+        )
+    elif start_date and end_date:
+        orders = orders.filter(_orders_in_local_date_range(start_date, end_date))
+
+    delivery_filter = _normalize_delivery_filter(delivery_filter)
+    if delivery_filter == 'delivered':
+        orders = orders.filter(encomienda__type_commodity='E')
+    elif delivery_filter == 'pending':
+        orders = orders.filter(encomienda__type_commodity='S')
+
+    return prefetch_orders_for_report(
+        orders.select_related('orderbill').distinct()
+    ).order_by('-transfer_date', '-id')
+
+
+def _reparto_order_values(order_set, subsidiary_obj=None):
+    rows = _reception_order_values(order_set)
+    orders_by_id = {order.id: order for order in order_set}
+    subsidiary_id = subsidiary_obj.id if subsidiary_obj is not None else None
+    for row in rows:
+        order_obj = orders_by_id[row['id']]
+        encomienda = order_obj.encomienda
+        delivery = encomienda.delivery_destination
+        origin_id = encomienda.office_origin_id or order_obj.subsidiary_id
+        is_own_origin = subsidiary_id is not None and origin_id == subsidiary_id
+        can_operate = not is_own_origin
+        row.update({
+            'destiny_label': encomienda.effective_destination_label(),
+            'address_delivery': (encomienda.address_delivery or '').strip(),
+            'delivery_destination_name': (delivery.name if delivery else '') or '',
+            'is_own_origin': is_own_origin,
+            'can_operate': can_operate,
+        })
+    return rows
+
+
+def reparto_report(request):
+    """Reporte de encomiendas REPARTO (emitidas aquí o recibidas de otras sedes)."""
+    user_obj = request.user
+    subsidiary_obj = get_subsidiary_by_user(user_obj)
+    company_obj = user_obj.companyuser.company_rotation
+    date_now = timezone.localdate()
+
+    if not (company_obj and company_obj.allow_reparto):
+        if request.method == 'GET':
+            return HttpResponseForbidden('La empresa no tiene habilitado el permiso de encomiendas de reparto.')
+        return JsonResponse(
+            {'error': 'La empresa no tiene habilitado el permiso de encomiendas de reparto.'},
+            status=HTTPStatus.FORBIDDEN,
+        )
+
+    if request.method == 'GET':
+        return render(request, 'comercial/reparto_report.html', {
+            'date_now': date_now.strftime('%Y-%m-%d'),
+            'month_start': date_now.replace(day=1).strftime('%Y-%m-%d'),
+            'subsidiary': subsidiary_obj,
+            'type_commodity_choices': TYPE_COMMODITY_CHOICES,
+        })
+
+    start_date_raw = (request.POST.get('start-date') or '').strip()
+    end_date_raw = (request.POST.get('end-date') or '').strip()
+    dni = ''.join(ch for ch in (request.POST.get('dni') or '').strip() if ch.isdigit())
+    delivery_filter = _normalize_delivery_filter(request.POST.get('delivery-status'))
+
+    if dni and len(dni) != 8:
+        return JsonResponse(
+            {'error': 'El DNI del destinatario debe contener exactamente 8 dígitos.'},
+            status=HTTPStatus.BAD_REQUEST,
+        )
+
+    start_date = end_date = None
+    if not dni:
+        try:
+            start_date = date.fromisoformat(start_date_raw)
+            end_date = date.fromisoformat(end_date_raw)
+        except ValueError:
+            return JsonResponse(
+                {'error': 'Seleccione un rango de fechas válido o ingrese el DNI del destinatario.'},
+                status=HTTPStatus.BAD_REQUEST,
+            )
+        if start_date > end_date:
+            return JsonResponse(
+                {'error': 'La fecha inicial no puede ser posterior a la fecha final.'},
+                status=HTTPStatus.BAD_REQUEST,
+            )
+
+    order_set = list(_reparto_orders(
+        subsidiary_obj, company_obj, start_date, end_date, dni, delivery_filter,
+    ))
+    rows = _reparto_order_values(order_set, subsidiary_obj)
+    grid = loader.get_template('comercial/reparto_report_grid.html').render({
+        'order_set': rows,
+        'count': len(rows),
+        'subsidiary': subsidiary_obj,
+        'dni': dni,
+        'f1': start_date,
+        'f2': end_date,
+        'delivery_filter': delivery_filter,
+    }, request)
+    return JsonResponse({'grid': grid, 'count': len(rows)}, status=HTTPStatus.OK)
+
+
+# Grupos del reporte total. El color de cada uno vive en la clase CSS
+# .rv-total-group-<css>; no se hardcodea hex aquí para no romper el tema.
+TOTAL_REPORT_GROUPS = (
+    {
+        'code': 'O',
+        'css': 'oficina',
+        'label': 'Encomiendas de oficina',
+        'short': 'Oficina',
+        'icon': 'fa-building',
+    },
+    {
+        'code': 'R',
+        'css': 'reparto',
+        'label': 'Encomiendas de reparto',
+        'short': 'Reparto',
+        'icon': 'fa-truck',
+    },
+)
+
+
+def _active_total_report_groups(company_obj):
+    if company_obj and company_obj.allow_reparto:
+        return TOTAL_REPORT_GROUPS
+    return tuple(group for group in TOTAL_REPORT_GROUPS if group['code'] != 'R')
+
+
+def _normalize_type_guide_filter(value):
+    raw = (value or '').strip().upper()
+    return raw if raw in ('O', 'R') else ''
+
+
+def _total_report_orders(
+    subsidiary_obj, company_obj, start_date=None, end_date=None, dni='',
+    type_guide='', way_to_pay='', user_selected='', origin_subsidiary='',
+    delivery_filter='all',
+):
+    """
+    Todas las encomiendas de la empresa en el rango, sin separar OFICINA de REPARTO.
+    La partición por tipo de guía se hace en Python para que ambos grupos provengan
+    de una sola consulta y los totales sean consistentes entre ellos.
+    """
+    active_groups = _active_total_report_groups(company_obj)
+    orders = Order.objects.filter(
+        type_order='E',
+        company=company_obj,
+        encomienda__type_guide__in=[group['code'] for group in active_groups],
+    )
+    if dni:
+        orders = orders.filter(
+            orderaction__type='D',
+            orderaction__client__clienttype__document_number=dni,
+        )
+    elif start_date and end_date:
+        orders = orders.filter(_orders_in_local_date_range(start_date, end_date))
+
+    type_guide = _normalize_type_guide_filter(type_guide)
+    if type_guide:
+        orders = orders.filter(encomienda__type_guide=type_guide)
+
+    way_to_pay = (way_to_pay or '').strip()
+    if way_to_pay and way_to_pay.upper() not in ('T', 'ALL'):
+        orders = orders.filter(way_to_pay=way_to_pay)
+
+    user_selected = (user_selected or '').strip()
+    if user_selected.isdigit():
+        orders = orders.filter(user_id=int(user_selected))
+
+    # El origen real es office_origin y, si no se registro, la sede de la orden.
+    origin_subsidiary = (origin_subsidiary or '').strip()
+    if origin_subsidiary.isdigit():
+        origin_id = int(origin_subsidiary)
+        orders = orders.filter(
+            Q(encomienda__office_origin_id=origin_id)
+            | Q(encomienda__office_origin_id__isnull=True, subsidiary_id=origin_id)
+        )
+
+    delivery_filter = _normalize_delivery_filter(delivery_filter)
+    if delivery_filter == 'delivered':
+        orders = orders.filter(encomienda__type_commodity='E')
+    elif delivery_filter == 'pending':
+        orders = orders.filter(encomienda__type_commodity='S')
+
+    return prefetch_orders_for_report(
+        orders.select_related('orderbill').distinct()
+    ).order_by('-transfer_date', '-id')
+
+
+def _total_report_row_values(order_set, subsidiary_obj=None):
+    """
+    Filas del reporte total con los datos de destino de cada guía.
+
+    Replica el enriquecimiento de _reception_order_values / _reparto_order_values
+    pero resolviendo en lote lo que allí se consulta orden por orden. Este reporte
+    abarca todas las encomiendas de la empresa, así que el N+1 de la versión
+    original convertía la consulta en varios minutos contra una BD remota.
+    """
+    orders_by_id = {order.id: order for order in order_set}
+    recipients = _batch_destination_recipients(order_set)
+    documents = _batch_client_documents(recipients.values())
+    groups_by_code = {group['code']: group for group in TOTAL_REPORT_GROUPS}
+    subsidiary_id = subsidiary_obj.id if subsidiary_obj is not None else None
+
+    rows = get_order_comodity_values(
+        order_set, totals=_batch_order_totals(order_set),
+    )
+    for row in rows:
+        order_obj = orders_by_id[row['id']]
+        encomienda = order_obj.encomienda
+        recipient_action = recipients.get(row['id'])
+        recipient = recipient_action.client if recipient_action else None
+        document = documents.get(recipient_action.client_id) if recipient_action else None
+        order_bill = getattr(order_obj, 'orderbill', None)
+        origin_office = encomienda.office_origin
+        type_commodity = encomienda.type_commodity or 'S'
+        origin_id = encomienda.office_origin_id or order_obj.subsidiary_id
+        code = (encomienda.type_guide or 'O').upper()
+        group = groups_by_code.get(code) or groups_by_code['O']
+
+        row.update({
+            'origin_office': (
+                (origin_office.name or origin_office.short_name) if origin_office else '—'
+            ),
+            'recipient_document': document[1] if document else '',
+            'recipient_document_type': document[0] if document else '',
+            'recipient_phone': recipient.phone if recipient else '',
+            'status_transport_code': encomienda.status_transport,
+            'status_transport_label': encomienda.get_status_transport_display(),
+            'type_commodity': type_commodity,
+            'type_commodity_label': encomienda.get_type_commodity_display(),
+            'is_cash': order_obj.way_to_pay == 'C',
+            'is_delivered': type_commodity == 'E',
+            'can_collect': (
+                order_obj.status != 'A'
+                and order_obj.way_to_pay == 'D'
+                and order_bill is None
+            ),
+            'bill_pdf_available': order_bill is not None and order_bill.status == 'E',
+            'destiny_label': encomienda.effective_destination_label(),
+            'address_delivery': (encomienda.address_delivery or '').strip(),
+            'delivery_destination_name': (
+                (encomienda.delivery_destination.name
+                 if encomienda.delivery_destination_id else '') or ''
+            ),
+            'is_own_origin': subsidiary_id is not None and origin_id == subsidiary_id,
+            'type_guide': group['code'],
+            'type_guide_label': encomienda.get_type_guide_display(),
+            'group_css': group['css'],
+            'group_short': group['short'],
+            'order_code_track': (encomienda.code_track or '').strip(),
+        })
+    return rows
+
+
+def _row_counts_for_totals(row):
+    """La fila suma al reporte: se excluyen anuladas y canjes de encomienda."""
+    return row.get('status') != 'A' and not row.get('type_commodity_destiny')
+
+
+def _total_report_group_totals(rows):
+    total_cash, total_destination = _report_payment_totals(rows)
+    valid = [row for row in rows if _row_counts_for_totals(row)]
+    return {
+        'count': len(rows),
+        'total_cash': total_cash,
+        'total_destination': total_destination,
+        'total': total_cash + total_destination,
+        'pending': sum(1 for row in valid if row.get('type_commodity') == 'S'),
+        'delivered': sum(1 for row in valid if row.get('type_commodity') == 'E'),
+        'interned': sum(1 for row in valid if row.get('type_commodity') == 'I'),
+        'cancelled': sum(1 for row in rows if row.get('status') == 'A'),
+    }
+
+
+def _total_report_group_rows(rows, company_obj=None):
+    """Agrupa las filas por tipo de guía conservando el orden de TOTAL_REPORT_GROUPS."""
+    grouped = []
+    for group in _active_total_report_groups(company_obj):
+        items = [row for row in rows if row.get('type_guide') == group['code']]
+        grouped.append(dict(group, rows=items, **_total_report_group_totals(items)))
+    return grouped
+
+
+def total_commodity_report(request):
+    """Reporte total: encomiendas de OFICINA y de REPARTO en una sola tabla por grupos."""
+    user_obj = request.user
+    subsidiary_obj = get_subsidiary_by_user(user_obj)
+    company_obj = user_obj.companyuser.company_rotation
+    date_now = timezone.localdate()
+
+    if request.method == 'GET':
+        # Arranca en el dia de hoy y acotado a la sede del usuario: es el uso
+        # mas frecuente y el rango se amplía desde ahi si hace falta.
+        # La sede activa siempre debe poder quedar seleccionada, aunque este
+        # deshabilitada o aun no tenga serie para la empresa.
+        subsidiary_filter = Q(serials__company=company_obj, is_enabled=True)
+        if subsidiary_obj:
+            subsidiary_filter |= Q(id=subsidiary_obj.id)
+        subsidiaries_set = Subsidiary.objects.filter(subsidiary_filter).distinct()
+
+        allow_reparto = bool(company_obj and company_obj.allow_reparto)
+        type_guide_choices = [
+            item for item in GUIDE_TYPE_CHOICES
+            if allow_reparto or item[0] != 'R'
+        ]
+        return render(request, 'comercial/total_commodity_report.html', {
+            'date_now': date_now.strftime('%Y-%m-%d'),
+            'subsidiary': subsidiary_obj,
+            'company': company_obj,
+            'allow_reparto': allow_reparto,
+            'type_guide_choices': type_guide_choices,
+            'way_to_pay_choices': WAY_TO_PAY_CHOICES,
+            'subsidiaries_set': subsidiaries_set.order_by('name'),
+            'user_set': UserSubsidiary.objects.filter(
+                subsidiary=subsidiary_obj, rol__in=['A', 'O'], user__is_active=True,
+            ).select_related('user'),
+        })
+
+    start_date_raw = (request.POST.get('start-date') or '').strip()
+    end_date_raw = (request.POST.get('end-date') or '').strip()
+    dni = ''.join(ch for ch in (request.POST.get('dni') or '').strip() if ch.isdigit())
+    type_guide = _normalize_type_guide_filter(request.POST.get('type-guide'))
+    way_to_pay = (request.POST.get('way_to_pay') or '').strip()
+    user_selected = (request.POST.get('user') or '').strip()
+    delivery_filter = _normalize_delivery_filter(request.POST.get('delivery-status') or 'all')
+    origin_subsidiary = (request.POST.get('origin-subsidiary') or '').strip()
+
+    if dni and len(dni) != 8:
+        return JsonResponse(
+            {'error': 'El DNI del destinatario debe contener exactamente 8 dígitos.'},
+            status=HTTPStatus.BAD_REQUEST,
+        )
+
+    start_date = end_date = None
+    if not dni:
+        try:
+            start_date = date.fromisoformat(start_date_raw)
+            end_date = date.fromisoformat(end_date_raw)
+        except ValueError:
+            return JsonResponse(
+                {'error': 'Seleccione un rango de fechas válido o ingrese el DNI del destinatario.'},
+                status=HTTPStatus.BAD_REQUEST,
+            )
+        if start_date > end_date:
+            return JsonResponse(
+                {'error': 'La fecha inicial no puede ser posterior a la fecha final.'},
+                status=HTTPStatus.BAD_REQUEST,
+            )
+
+    order_set = list(_total_report_orders(
+        subsidiary_obj, company_obj, start_date, end_date, dni,
+        type_guide, way_to_pay, user_selected, origin_subsidiary, delivery_filter,
+    ))
+
+    rows = _total_report_row_values(order_set, subsidiary_obj)
+    groups = _total_report_group_rows(rows, company_obj)
+    grand_total_cash = sum((group['total_cash'] for group in groups), decimal.Decimal('0.00'))
+    grand_total_destination = sum(
+        (group['total_destination'] for group in groups), decimal.Decimal('0.00'),
+    )
+
+    grid = loader.get_template('comercial/total_commodity_report_grid.html').render({
+        'groups': groups,
+        'count': len(rows),
+        'subsidiary': subsidiary_obj,
+        'company': company_obj,
+        'dni': dni,
+        'f1': start_date,
+        'f2': end_date,
+        'type_guide': type_guide,
+        'way_to_pay': report_filter_url_value(way_to_pay),
+        'user_selected': report_filter_url_value(user_selected),
+        'origin_subsidiary': origin_subsidiary,
+        'delivery_filter': delivery_filter,
+        'total_cash': grand_total_cash.quantize(
+            decimal.Decimal('0.00'), rounding=decimal.ROUND_HALF_EVEN,
+        ),
+        'total_destination': grand_total_destination.quantize(
+            decimal.Decimal('0.00'), rounding=decimal.ROUND_HALF_EVEN,
+        ),
+        'total_general': (grand_total_cash + grand_total_destination).quantize(
+            decimal.Decimal('0.00'), rounding=decimal.ROUND_HALF_EVEN,
+        ),
+    }, request)
+    return JsonResponse({'grid': grid, 'count': len(rows)}, status=HTTPStatus.OK)
+
+
+def _order_is_accessible_for_destination_actions(order_obj, subsidiary_obj):
+    """
+    True si la sede puede cobrar/entregar la orden:
+    - OFICINA: office_destination = sede activa
+    - REPARTO: type_guide R y origen distinto de la sede activa
+    """
+    try:
+        encomienda = order_obj.encomienda
+    except ObjectDoesNotExist:
+        return False
+    if encomienda.type_guide == 'R':
+        origin_id = encomienda.office_origin_id
+        if origin_id is None:
+            origin_id = order_obj.subsidiary_id
+        return origin_id != subsidiary_obj.id
+    return encomienda.office_destination_id == subsidiary_obj.id
+
+
+def _get_destination_side_order(order_id, company_obj, subsidiary_obj, *, for_update=False, select_related=None):
+    """Obtiene una orden accesible desde recepción (OFICINA) o reporte REPARTO."""
+    related = select_related or (
+        'company', 'encomienda__office_destination', 'encomienda__office_origin',
+        'encomienda__delivery_destination',
+    )
+    if for_update:
+        # PostgreSQL rechaza FOR UPDATE sobre el lado anulable de un OUTER JOIN
+        # (office_origin / office_destination / delivery_destination son null=True).
+        # Bloquear solo Order; encomienda basta para validar acceso y actualizar estado.
+        qs = (
+            Order.objects
+            .select_related('encomienda')
+            .select_for_update(of=('self',))
+        )
+    else:
+        qs = Order.objects.select_related(*related)
+    order_obj = qs.get(
+        pk=int(order_id),
+        type_order='E',
+        company=company_obj,
+    )
+    if not _order_is_accessible_for_destination_actions(order_obj, subsidiary_obj):
+        raise Order.DoesNotExist
+    return order_obj
+
+
+def _order_collect_amount(order_obj):
+    """Importe a cobrar: total de detalles o total de la orden, siempre a 2 decimales."""
+    amount = order_obj.sum_total_details()
+    if amount is None or amount == 0:
+        amount = order_obj.total or decimal.Decimal('0')
+    return decimal.Decimal(amount).quantize(decimal.Decimal('0.01'), rounding=decimal.ROUND_HALF_EVEN)
+
+
+def _is_destination_payment_collected(order_obj):
+    """
+    Indica si un pago destino ya se cobró en la sede de destino.
+
+    No se usa way_to_pay (debe permanecer 'D'): el cobro queda registrado
+    con OrderBill y el CashFlow de entrada en la caja del destino.
+    """
+    if getattr(order_obj, 'orderbill', None) is not None:
+        return True
+    if OrderBill.objects.filter(order_id=order_obj.pk).exists():
+        return True
+    return CashFlow.objects.filter(order_id=order_obj.pk, type='E').exists()
+
+
+def _get_generic_billing_client():
+    """Cliente genérico CLIENTES VARIOS (00000000) para cobros en destino sin DNI."""
+    client_type = (
+        ClientType.objects.filter(document_number=GENERIC_BILLING_DOCUMENT)
+        .select_related('client')
+        .first()
+    )
+    if not client_type or not client_type.client_id:
+        raise ValueError(
+            'No se encontró el cliente genérico CLIENTES VARIOS (00000000). '
+            'Regístrelo para cobrar encomiendas sin DNI.'
+        )
+    return client_type.client
+
+
+def _generic_billing_client_payload():
+    try:
+        client = _get_generic_billing_client()
+    except ValueError:
+        return {
+            'names': GENERIC_BILLING_NAME,
+            'document_type': GENERIC_BILLING_DOCUMENT_TYPE,
+            'document_number': GENERIC_BILLING_DOCUMENT,
+            'address': '',
+        }
+    client_type = client.clienttype_set.select_related('document_type').first()
+    address_obj = client.clientaddress_set.first()
+    return {
+        'names': ((client.names or GENERIC_BILLING_NAME).strip().upper()),
+        'document_type': (
+            client_type.document_type_id if client_type else GENERIC_BILLING_DOCUMENT_TYPE
+        ) or GENERIC_BILLING_DOCUMENT_TYPE,
+        'document_number': (
+            (client_type.document_number if client_type else '') or GENERIC_BILLING_DOCUMENT
+        ),
+        'address': ((address_obj.address if address_obj else '') or ''),
+    }
+
+
+def _destination_billing_client_payload(recipient):
+    """Datos de facturación: si no hay DNI, usa CLIENTES VARIOS."""
+    client_type = (
+        recipient.clienttype_set.select_related('document_type').first()
+        if recipient else None
+    )
+    document_number = ((client_type.document_number if client_type else '') or '').strip()
+    if not document_number:
+        return _generic_billing_client_payload(), True
+    address_obj = recipient.clientaddress_set.first() if recipient else None
+    return {
+        'names': (recipient.names if recipient else '') or '',
+        'document_type': client_type.document_type_id if client_type else GENERIC_BILLING_DOCUMENT_TYPE,
+        'document_number': document_number,
+        'address': (address_obj.address if address_obj else '') or '',
+    }, False
+
+
+def _resolve_billing_client(*, names, document_type_code, document_number, address=''):
+    """Crea o actualiza el cliente de facturación con los datos editados en el modal."""
+    names = (names or '').strip().upper()
+    document_type_code = (document_type_code or '').strip()
+    document_number = (document_number or '').strip().upper()
+    address = (address or '').strip().upper()
+
+    if not document_number or document_number == GENERIC_BILLING_DOCUMENT:
+        return _get_generic_billing_client()
+
+    if not names:
+        raise ValueError('Ingrese el nombre o razón social del cliente.')
+    if document_type_code not in ('01', '04', '06', '07'):
+        raise ValueError('Seleccione un tipo de documento válido.')
+    if document_type_code == '01' and len(document_number) != 8:
+        raise ValueError('El DNI debe contener exactamente 8 dígitos.')
+    if document_type_code == '06' and len(document_number) != 11:
+        raise ValueError('El RUC debe contener exactamente 11 dígitos.')
+
+    document_type = get_document_type(document_type_code)
+    client_type = ClientType.objects.filter(document_number=document_number).select_related('client').first()
+    if client_type:
+        client_obj = client_type.client
+        client_obj.names = names
+        client_obj.save(update_fields=['names'])
+        if client_type.document_type_id != document_type.id:
+            client_type.document_type = document_type
+            client_type.save(update_fields=['document_type'])
+    else:
+        nationality_obj = Nationality.objects.filter(id='9589').first() if document_type_code == '01' else None
+        client_obj = Client(names=names, nationality=nationality_obj)
+        client_obj.save()
+        ClientType.objects.create(
+            client=client_obj,
+            document_number=document_number,
+            document_type=document_type,
+        )
+
+    if address:
+        address_obj = client_obj.clientaddress_set.first()
+        if address_obj:
+            address_obj.address = address
+            address_obj.save(update_fields=['address'])
+        else:
+            ClientAddress.objects.create(client=client_obj, address=address)
+
+    return client_obj
+
+
+def reception_billing_data(request):
+    if request.method != 'GET':
+        return JsonResponse({'error': 'Método no permitido.'}, status=HTTPStatus.METHOD_NOT_ALLOWED)
+
+    subsidiary_obj = get_subsidiary_by_user(request.user)
+    company_obj = request.user.companyuser.company_rotation
+    try:
+        order_obj = _get_destination_side_order(
+            request.GET.get('order_id', 0),
+            company_obj,
+            subsidiary_obj,
+            select_related=(
+                'company', 'encomienda__office_destination', 'encomienda__office_origin',
+                'encomienda__delivery_destination',
+            ),
+        )
+    except (Order.DoesNotExist, TypeError, ValueError):
+        return JsonResponse(
+            {'error': 'La encomienda no existe o no está disponible para su sede.'},
+            status=HTTPStatus.NOT_FOUND,
+        )
+
+    if (
+        order_obj.status == 'A'
+        or order_obj.way_to_pay != 'D'
+        or _is_destination_payment_collected(order_obj)
+    ):
+        return JsonResponse(
+            {'error': 'La encomienda ya fue cobrada o no está pendiente de pago en destino.'},
+            status=HTTPStatus.BAD_REQUEST,
+        )
+
+    recipient_action = _destination_recipient(order_obj)
+    recipient = recipient_action.client if recipient_action else None
+    client_payload, used_generic_client = _destination_billing_client_payload(recipient)
+    serials = {
+        row.document_type: row.serial
+        for row in SubsidiarySerial.objects.filter(
+            subsidiary=subsidiary_obj,
+            company=company_obj,
+            service_type='E',
+            document_type__in=['B', 'F'],
+            active=True,
+        )
+    }
+    cash_obj = get_open_cash_for_subsidiary(subsidiary_obj, timezone.localdate())
+    amount = _order_collect_amount(order_obj)
+    encomienda = order_obj.encomienda
+    origin = encomienda.office_origin
+
+    return JsonResponse({
+        'order_id': order_obj.id,
+        'order_number': _order_service_label(order_obj),
+        'amount': f'{amount:.2f}',
+        'origin_office': (origin.name or origin.short_name) if origin else '—',
+        'type_commodity': encomienda.type_commodity or 'S',
+        'type_commodity_choices': [
+            {'code': code, 'label': label.title()} for code, label in TYPE_COMMODITY_CHOICES
+        ],
+        'delivery_url': (
+            reverse('comercial:print_ticket_order_commodity', kwargs={'pk': order_obj.id})
+            + '?delivery=1&download=1'
+        ),
+        'sender': _client_party_payload(_order_sender(order_obj)),
+        'recipient': _client_party_payload(recipient_action),
+        'client': client_payload,
+        'used_generic_client': used_generic_client,
+        'document_types': [
+            {'id': '01', 'label': 'DNI'},
+            {'id': '06', 'label': 'RUC'},
+            {'id': '04', 'label': 'C. Extranjería'},
+            {'id': '07', 'label': 'Pasaporte'},
+        ],
+        'serials': {
+            'B': serials.get('B', ''),
+            'F': serials.get('F', ''),
+        },
+        'cash': {
+            'is_open': bool(cash_obj),
+            'name': cash_obj.name if cash_obj else '',
+            'message': (
+                f'La caja “{cash_obj.name}” está abierta y validada para hoy. '
+                'El cobro se registrará automáticamente como una entrada.'
+                if cash_obj else
+                'No existe una caja abierta y validada para hoy. Apertúrela en Finanzas → Caja y gastos antes de cobrar.'
+            ),
+        },
+    }, status=HTTPStatus.OK)
+
+
+def reception_delivery_data(request):
+    """Datos del modal de entrega para encomiendas al contado."""
+    if request.method != 'GET':
+        return JsonResponse({'error': 'Método no permitido.'}, status=HTTPStatus.METHOD_NOT_ALLOWED)
+
+    subsidiary_obj = get_subsidiary_by_user(request.user)
+    company_obj = request.user.companyuser.company_rotation
+    try:
+        order_id = int(request.GET.get('order_id', 0))
+        order_obj = Order.objects.select_related(
+            'company', 'orderbill',
+            'encomienda__office_destination', 'encomienda__office_origin',
+            'encomienda__delivery_destination',
+        ).prefetch_related(
+            'orderdetail_set__unit',
+            Prefetch(
+                'orderaction_set',
+                queryset=OrderAction.objects.select_related('client', 'order_addressee').prefetch_related(
+                    'client__clienttype_set__document_type',
+                ),
+            ),
+        ).get(
+            pk=order_id,
+            type_order='E',
+            company=company_obj,
+        )
+        if not _order_is_accessible_for_destination_actions(order_obj, subsidiary_obj):
+            raise Order.DoesNotExist
+    except (Order.DoesNotExist, TypeError, ValueError):
+        return JsonResponse(
+            {'error': 'La encomienda no existe o no está disponible para su sede.'},
+            status=HTTPStatus.NOT_FOUND,
+        )
+
+    if order_obj.status == 'A':
+        return JsonResponse(
+            {'error': 'La encomienda está anulada.'},
+            status=HTTPStatus.BAD_REQUEST,
+        )
+    if order_obj.way_to_pay != 'C':
+        return JsonResponse(
+            {'error': 'Esta acción aplica solo a encomiendas al contado.'},
+            status=HTTPStatus.BAD_REQUEST,
+        )
+
+    encomienda = order_obj.encomienda
+    origin = encomienda.office_origin
+    destination = encomienda.office_destination
+    order_bill = getattr(order_obj, 'orderbill', None)
+    bill_available = order_bill is not None and order_bill.status == 'E'
+    details = []
+    for detail in order_obj.orderdetail_set.all():
+        unit_label = ''
+        if detail.unit_id:
+            unit_label = detail.unit.description or detail.unit.name or ''
+        details.append({
+            'description': (detail.description or 'Encomienda').upper(),
+            'quantity': float(detail.quantity or 0),
+            'weight': float(detail.weight or 0) if detail.weight is not None else None,
+            'unit': unit_label.upper(),
+        })
+
+    if encomienda.type_guide == 'R':
+        destination_office = encomienda.effective_destination_label()
+    else:
+        destination_office = (
+            (destination.name or destination.short_name) if destination else '—'
+        )
+
+    return JsonResponse({
+        'order_id': order_obj.id,
+        'order_number': _order_service_label(order_obj),
+        'amount': f'{_order_collect_amount(order_obj):.2f}',
+        'way_to_pay_label': (order_obj.get_way_to_pay_display() or '').title(),
+        'origin_office': (origin.name or origin.short_name) if origin else '—',
+        'destination_office': destination_office,
+        'transfer_date': order_obj.transfer_date.strftime('%d/%m/%Y') if order_obj.transfer_date else '—',
+        'create_date': (
+            timezone.localtime(order_obj.create_at).strftime('%d/%m/%Y %I:%M %p')
+            if order_obj.create_at else '—'
+        ),
+        'status_transport_label': encomienda.get_status_transport_display(),
+        'type_guide_label': encomienda.get_type_guide_display(),
+        'observation': (order_obj.observation or '').strip(),
+        'type_commodity': encomienda.type_commodity or 'S',
+        'type_commodity_choices': [
+            {'code': code, 'label': label.title()} for code, label in TYPE_COMMODITY_CHOICES
+        ],
+        'delivery_url': (
+            reverse('comercial:print_ticket_order_commodity', kwargs={'pk': order_obj.id})
+            + '?delivery=1&download=1'
+        ),
+        'order_service_url': reverse(
+            'comercial:print_ticket_order_commodity', kwargs={'pk': order_obj.id},
+        ),
+        'bill_pdf_available': bill_available,
+        'bill_label': (
+            f'{(order_obj.get_type_document_display() or "").title()} '
+            f'{order_obj.serial or ""}-{order_obj.correlative_sale or ""}'
+        ).strip() if bill_available else '',
+        'bill_pdf_url': (
+            reverse('comercial:print_bill_order_commodity', kwargs={'pk': order_obj.id})
+            if bill_available else ''
+        ),
+        'sender': _client_party_payload(_order_sender(order_obj)),
+        'recipient': _client_party_payload(_destination_recipient(order_obj)),
+        'details': details,
+    }, status=HTTPStatus.OK)
+
+
+def update_reception_type_commodity(request):
+    """Actualiza el estado type_commodity desde recepción (contado o destino)."""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Método no permitido.'}, status=HTTPStatus.METHOD_NOT_ALLOWED)
+
+    subsidiary_obj = get_subsidiary_by_user(request.user)
+    company_obj = request.user.companyuser.company_rotation
+    type_commodity = (request.POST.get('type_commodity') or '').strip().upper()
+
+    try:
+        with transaction.atomic():
+            order_obj = _get_destination_side_order(
+                request.POST.get('order_id', 0),
+                company_obj,
+                subsidiary_obj,
+                for_update=True,
+                select_related=('encomienda', 'encomienda__office_origin', 'encomienda__office_destination'),
+            )
+            if order_obj.status == 'A':
+                raise ValueError('No se puede actualizar una encomienda anulada.')
+            code = _apply_reception_type_commodity(order_obj.encomienda, type_commodity)
+    except Order.DoesNotExist:
+        return JsonResponse(
+            {'error': 'La encomienda no existe o no pertenece a su sede.'},
+            status=HTTPStatus.NOT_FOUND,
+        )
+    except (TypeError, ValueError) as exc:
+        return JsonResponse({'error': str(exc)}, status=HTTPStatus.BAD_REQUEST)
+
+    label = dict(TYPE_COMMODITY_CHOICES).get(code, code)
+    return JsonResponse({
+        'message': f'Estado actualizado a “{label.title()}”.',
+        'order_id': order_obj.id,
+        'type_commodity': code,
+        'type_commodity_label': label.title(),
+        'is_delivered': code == 'E',
+        'delivery_url': (
+            reverse('comercial:print_ticket_order_commodity', kwargs={'pk': order_obj.id})
+            + '?delivery=1&download=1'
+        ),
+    }, status=HTTPStatus.OK)
+
+
+def collect_destination_payment(request):
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Método no permitido.'}, status=HTTPStatus.METHOD_NOT_ALLOWED)
+
+    document_type = (request.POST.get('document_type') or '').strip().upper()
+    if document_type not in ('B', 'F'):
+        return JsonResponse(
+            {'error': 'Seleccione boleta o factura.'},
+            status=HTTPStatus.BAD_REQUEST,
+        )
+
+    payment_method = (request.POST.get('payment_method') or '').strip().upper()
+    payment_method_codes = {code for code, _ in PAYMENT_METHOD_CHOICES}
+    if payment_method not in payment_method_codes:
+        return JsonResponse(
+            {'error': 'Seleccione el tipo de pago (efectivo, tarjeta, yape o transferencia).'},
+            status=HTTPStatus.BAD_REQUEST,
+        )
+
+    type_commodity = (request.POST.get('type_commodity') or 'S').strip().upper()
+    subsidiary_obj = get_subsidiary_by_user(request.user)
+    company_obj = request.user.companyuser.company_rotation
+    today = timezone.localdate()
+
+    try:
+        with transaction.atomic():
+            order_obj = _get_destination_side_order(
+                request.POST.get('order_id', 0),
+                company_obj,
+                subsidiary_obj,
+                for_update=True,
+                select_related=('encomienda', 'encomienda__office_origin', 'encomienda__office_destination'),
+            )
+
+            if order_obj.status == 'A':
+                raise ValueError('No se puede cobrar una encomienda anulada.')
+            if order_obj.way_to_pay != 'D' or _is_destination_payment_collected(order_obj):
+                raise ValueError('La encomienda ya fue cobrada o no está pendiente de pago en destino.')
+
+            cash_obj = get_open_cash_for_subsidiary(subsidiary_obj, today)
+            if not cash_obj:
+                raise ValueError(
+                    'No existe una caja abierta y validada para hoy. '
+                    'Apertúrela en Finanzas → Caja y gastos antes de confirmar el cobro.'
+                )
+
+            client_names = (request.POST.get('client_names') or '').strip()
+            client_document_type = (request.POST.get('client_document_type') or '').strip()
+            client_document_number = (request.POST.get('client_document_number') or '').strip()
+            client_address = (request.POST.get('client_address') or '').strip()
+
+            billing_client = _resolve_billing_client(
+                names=client_names,
+                document_type_code=client_document_type,
+                document_number=client_document_number,
+                address=client_address,
+            )
+            if document_type == 'F':
+                if client_document_type != '06' or len(client_document_number) != 11:
+                    raise ValueError('Para emitir factura, el cliente debe tener un RUC válido.')
+                if not client_address:
+                    raise ValueError('Para emitir factura, indique la dirección del cliente.')
+
+            serial_record = SubsidiarySerial.objects.select_for_update().filter(
+                subsidiary=subsidiary_obj,
+                company=company_obj,
+                service_type='E',
+                document_type=document_type,
+                active=True,
+            ).first()
+            if not serial_record or not serial_record.serial:
+                raise ValueError(
+                    f'La sede {subsidiary_obj.name} no tiene una serie activa de '
+                    f'{"boleta" if document_type == "B" else "factura"}.'
+                )
+
+            correlative = str(serial_record.correlative + 1).zfill(4)
+            api_kwargs = {
+                'billing_client': billing_client,
+                'serial_override': serial_record.serial,
+                'correlative_override': correlative,
+                'emission_date': today,
+            }
+            if document_type == 'F':
+                result = send_bill_commodity_fact(request, order_obj.id, **api_kwargs)
+            else:
+                result = send_receipt_commodity_fact(request, order_obj.id, **api_kwargs)
+
+            if not result.get('success'):
+                details = result.get('errors') or result.get('error') or result.get('message')
+                raise RuntimeError(str(details or '4Fact rechazó la emisión del comprobante.'))
+
+            # way_to_pay permanece 'D': el dinero entra a la caja del destino (CashFlow)
+            # y el cobro se valida con OrderBill, no cambiando la forma de pago a contado.
+            order_obj.type_document = document_type
+            order_obj.serial = serial_record.serial
+            order_obj.correlative_sale = correlative
+            order_obj.client = billing_client
+            order_obj.payment_method = payment_method
+            order_obj.save(update_fields=[
+                'type_document', 'serial', 'correlative_sale', 'client', 'payment_method', 'update_at',
+            ])
+
+            serial_record.correlative = int(correlative)
+            serial_record.save(update_fields=['correlative'])
+
+            OrderBill.objects.create(
+                order=order_obj,
+                serial=serial_record.serial,
+                type=result.get('tipo_de_comprobante') or ('1' if document_type == 'F' else '2'),
+                user=request.user,
+                n_receipt=int(correlative),
+                status='E',
+                created_at=timezone.now(),
+                invoice_id=result.get('operationId') or 0,
+                company=company_obj,
+            )
+
+            total = _order_collect_amount(order_obj)
+            save_cash_flow(
+                cash_obj=cash_obj,
+                order_obj=order_obj,
+                user_obj=request.user,
+                cash_flow_transact_date=today,
+                cash_flow_description=(
+                    f'COBRO EN DESTINO OS {_order_service_label(order_obj)} '
+                    f'- {serial_record.serial}-{correlative}'
+                )[:100],
+                cash_flow_type='E',
+                cash_flow_total=total,
+                document_type_attached=document_type,
+            )
+
+            applied_type = _apply_reception_type_commodity(order_obj.encomienda, type_commodity)
+
+    except Order.DoesNotExist:
+        return JsonResponse(
+            {'error': 'La encomienda no existe o no pertenece a su sede.'},
+            status=HTTPStatus.NOT_FOUND,
+        )
+    except ValueError as exc:
+        return JsonResponse({'error': str(exc)}, status=HTTPStatus.BAD_REQUEST)
+    except RuntimeError as exc:
+        return JsonResponse(
+            {'error': f'No se pudo emitir el comprobante en 4Fact: {exc}'},
+            status=HTTPStatus.BAD_GATEWAY,
+        )
+
+    type_label = dict(TYPE_COMMODITY_CHOICES).get(applied_type, applied_type)
+    return JsonResponse({
+        'message': (
+            f'Cobro registrado correctamente en la caja “{cash_obj.name}”. '
+            f'El comprobante {serial_record.serial}-{correlative} fue emitido satisfactoriamente. '
+            f'Estado de encomienda: {type_label.title()}.'
+        ),
+        'order_id': order_obj.id,
+        'document_number': f'{serial_record.serial}-{correlative}',
+        'type_commodity': applied_type,
+        'pdf_url': reverse('comercial:print_bill_order_commodity', kwargs={'pk': order_obj.id}),
+    }, status=HTTPStatus.OK)
+
+
+def check_commodity_destiny(o):
+    type_commodity_destiny = False
+    for oa in o.orderaction_set.all():
+        if oa.type == 'D':
+            if oa.client is None and oa.order_addressee.names == '':
+                type_commodity_destiny = True
+    return type_commodity_destiny
+
+
+def _quantize_money(value):
+    return decimal.Decimal(value).quantize(decimal.Decimal('0.00'),
+                                           rounding=decimal.ROUND_HALF_EVEN)
+
+
+def _order_row_total(order_obj, totals=None):
+    """
+    Importe de la fila. Reproduce Order.sum_total_details(): la suma de los
+    detalles y, si no hay detalles, el total guardado en la orden.
+    """
+    if totals is not None:
+        amount = totals.get(order_obj.id)
+    else:
+        amount = order_obj.sum_total_details()
+    if amount is None:
+        amount = order_obj.total or decimal.Decimal('0')
+    return _quantize_money(amount)
+
+
+def _batch_order_totals(order_set):
+    """Suma de detalles de todas las órdenes en una sola consulta."""
+    order_ids = [order.id for order in order_set]
+    if not order_ids:
+        return {}
+    sums = dict(
+        OrderDetail.objects
+        .filter(order_id__in=order_ids)
+        .values_list('order_id')
+        .annotate(total_amount=Sum('amount'))
+        .values_list('order_id', 'total_amount')
+    )
+    return {order_id: _quantize_money(amount) for order_id, amount in sums.items()}
+
+
+def _batch_destination_recipients(order_set):
+    """
+    Destinatario principal por orden usando el orderaction_set ya prefetcheado.
+    Mismo criterio que _destination_recipient: primero la acción 'D' con
+    cliente registrado; si no, la primera acción 'D'.
+    """
+    recipients = {}
+    for order_obj in order_set:
+        addressees = [action for action in order_obj.orderaction_set.all() if action.type == 'D']
+        with_client = next((action for action in addressees if action.client_id), None)
+        recipients[order_obj.id] = with_client or (addressees[0] if addressees else None)
+    return recipients
+
+
+def _batch_client_documents(recipient_actions):
+    """Documento del destinatario por cliente, en una sola consulta."""
+    client_ids = {
+        action.client_id for action in recipient_actions if action is not None and action.client_id
+    }
+    if not client_ids:
+        return {}
+    documents = {}
+    queryset = ClientType.objects.filter(client_id__in=client_ids).order_by('id')
+    for client_type in queryset:
+        # setdefault replica el .first() por pk de la versión por orden.
+        documents.setdefault(client_type.client_id, (
+            client_type.document_type_id, client_type.document_number,
+        ))
+    return documents
+
+
+def get_order_comodity_values(order_set=None, totals=None):
+    """
+    Normaliza las órdenes a filas de reporte.
+
+    `totals` es opcional: si se entrega un mapa {order_id: Decimal} con la suma
+    de los detalles, se evita un aggregate por orden. El reporte total lo usa
+    porque consulta toda la empresa y el aggregate por orden lo hace inviable.
+    """
+    order_dict = []
+    # cont_counted = 0
+    for o in order_set:
+
+        type_commodity_destiny = False
+
+        item_detail_order = []
+        item_route_destiny = []
+        item_action_addressee = []
+        item_action_sender = []
+        item_set_employee = []
+
+        for od in o.orderdetail_set.all():
+            item_detail = {
+                'id': od.id,
+                'quantity': od.quantity,
+                'unit_id': od.unit.id if od.unit_id else None,
+                'weight': od.weight,
+                'unit_description': (od.unit.description or od.unit.name) if od.unit_id else 'SIN UND',
+                'description': od.description
+            }
+
+            item_detail_order.append(item_detail)
+
+        destiny_label = get_service_destiny_label(o)
+        if destiny_label != '—':
+            item_route_destiny.append({'id': 0, 'type': 'D', 'subsidiary': destiny_label})
+
+        for oa in o.orderaction_set.all():
+
+            if oa.type == 'D':
+                if oa.client_id:
+                    _client_names = oa.client.names or ''
+                else:
+                    _client_names = (oa.order_addressee.names if oa.order_addressee_id else '') or ''
+                    if not _client_names:
+                        type_commodity_destiny = True
+                        _client_names = 'CANJE DE ENCOMIENDA'
+
+                item_action_addressee.append({
+                    'id': oa.id,
+                    'client_names': _client_names,
+                })
+
+            elif oa.type == 'R':
+                if oa.client_id:
+                    _client_sender_names = oa.client.names or ''
+                else:
+                    _client_sender_names = (oa.order_addressee.names if oa.order_addressee_id else '') or ''
+
+                item_action_sender.append({
+                    'id': oa.id,
+                    'client_names': _client_sender_names,
+                })
+
+        if o.truck_id:
+            item_set_employee.append({
+                'id': o.truck_id,
+                'names': o.truck.license_plate,
+            })
+
+        order_bill = getattr(o, 'orderbill', None)
+        # Pago destino cobrado en sede destino: se marca con OrderBill, sin cambiar way_to_pay.
+        destination_collected = (
+            o.way_to_pay == 'D'
+            and order_bill is not None
+            and order_bill.status == 'E'
+        )
+
+        order_item = {
+            'id': o.id,
+            'company': o.company.short_name if o.company_id else '',
+            'transfer_date': o.transfer_date,
+            'create_date': o.create_at,
+            'order_service_number': _order_service_label(o),
+            'type_document': o.type_document,
+            'type_document_label': o.get_type_document_display(),
+            'service_type': o.service_type,
+            'service_type_label': o.get_service_type_display(),
+            'serial': o.serial,
+            'correlative_sale': o.correlative_sale,
+            'total': _order_row_total(o, totals),
+            'way_to_pay': o.way_to_pay,
+            'way_to_pay_label': o.get_way_to_pay_display(),
+            'destination_collected': destination_collected,
+            'status': o.status,
+            'status_label': o.get_status_display(),
+            'status_transport': (
+                o.encomienda.get_status_transport_display()
+                if getattr(o, 'encomienda', None)
+                else '—'
+            ),
+            'destiny_label': destiny_label,
+            'user': o.user.username if o.user_id else '',
+            'item_detail_order': item_detail_order,
+            'item_route_destiny': item_route_destiny,
+            'item_action_addressee': item_action_addressee,
+            'item_action_sender': item_action_sender,
+            'item_set_employee': item_set_employee,
+            'type_commodity_destiny': type_commodity_destiny,
+        }
+        order_dict.append(order_item)
+
+    return order_dict
+
+
+def report_manifest_grid(request):
+    if request.method == 'GET':
+        user_id = request.user.id
+        user_obj = User.objects.get(id=user_id)
+        subsidiary_obj = get_subsidiary_by_user(user_obj)
+        company_rotation_obj = user_obj.companyuser.company_rotation
+        date_now = datetime.now().strftime("%Y-%m-%d")
+        serials = get_serial_subsidiary_company(subsidiary_obj=subsidiary_obj,
+                                                company_rotation_obj=company_rotation_obj)
+        serial_commodity = serials.get('serial_commodity')
+        programmings = get_programmings(False, subsidiary_obj=subsidiary_obj, company_obj=company_rotation_obj)
+        # programmings = Programming.objects.filter(status__in=['P'], subsidiary=subsidiary_obj, departure_date=date_now).order_by('id')
+        return render(request, 'comercial/report_manifest.html', {
+            'date_now': date_now,
+            'programmings': programmings,
+            'serial': serial_commodity
+        })
+
+    elif request.method == 'POST':
+        start_date = str(request.POST.get('start-date'))
+        end_date = str(request.POST.get('end-date'))
+        user_id = request.user.id
+        user_obj = User.objects.get(id=user_id)
+        subsidiary_obj = get_subsidiary_by_user(user_obj)
+
+        if start_date == end_date:
+            # op_set = OrderProgramming.objects.filter(manifest__subsidiary=subsidiary_obj, manifest__created_at__date=start_date, manifest__isnull=False).annotate(Sum('manifest_id')).first()
+            manifest_set = Manifest.objects.filter(subsidiary=subsidiary_obj, created_at__date=start_date)
+        else:
+            manifest_set = Manifest.objects.filter(subsidiary=subsidiary_obj,
+                                                   created_at__date__range=[start_date, end_date])
+            # op_set = OrderProgramming.objects.filter(manifest__subsidiary=subsidiary_obj, manifest__created_at__date__range=[start_date, end_date], manifest__isnull=False).annotate(Sum('manifest_id')).first()
+
+        has_rows = False
+        if manifest_set:
+            has_rows = True
+        else:
+            data = {'error': "No hay manifiestos registradas"}
+            response = JsonResponse(data)
+            response.status_code = HTTPStatus.INTERNAL_SERVER_ERROR
+            return response
+
+        tpl = loader.get_template('comercial/report_manifest_grid.html')
+        context = ({
+            'manifest_set': manifest_set,
+            'has_rows': has_rows
+        })
+        return JsonResponse({
+            'grid': tpl.render(context, request),
+        }, status=HTTPStatus.OK)
+
+
+def get_truck(request):
+    if request.method == 'GET':
+        pk = request.GET.get('pk', '')
+
+        truck_set = Truck.objects.filter(id=pk)
+        truck_serialized_data = serializers.serialize('json', truck_set)
+        return JsonResponse({
+            'success': True,
+            'truck_serialized': truck_serialized_data,
+        })
+    return JsonResponse({'error': True, 'message': 'Error de peticion.'})
+
+
+def cancel_commodity(request):
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Error de peticion.'}, status=HTTPStatus.BAD_REQUEST)
+
+    user_obj = request.user
+
+    reason = str(request.POST.get('reason', '')).strip()
+    if not reason:
+        return JsonResponse({'error': 'Debe indicar el motivo de anulación.'},
+                            status=HTTPStatus.BAD_REQUEST)
+
+    try:
+        order_obj = Order.objects.get(pk=int(request.POST.get('pk', 0)), type_order='E')
+    except (Order.DoesNotExist, ValueError):
+        return JsonResponse({'error': 'La encomienda no existe.'}, status=HTTPStatus.NOT_FOUND)
+
+    if order_obj.status == 'A':
+        return JsonResponse({'error': 'La encomienda ya está anulada.'},
+                            status=HTTPStatus.BAD_REQUEST)
+
+    message = 'Encomienda anulada correctamente.'
+
+    # Boleta/factura emitida electrónicamente: primero se anula en SUNAT
+    if order_obj.type_document in ('B', 'F') and OrderBill.objects.filter(order=order_obj.id).exists():
+        r = annul_invoice(order_obj.id)
+        if not r.get('success'):
+            sunat_msg = (r.get('message') or '').strip()
+            error_msg = sunat_msg or 'Error de anulación en SUNAT. Actualice o vuelva a intentarlo.'
+            return JsonResponse(
+                {'error': error_msg},
+                status=HTTPStatus.INTERNAL_SERVER_ERROR)
+        message = 'Encomienda anulada correctamente en SUNAT.'
+
+    order_obj.status = 'A'
+    order_obj.cancel_motive = reason
+    order_obj.save()
+    CashFlow.objects.filter(order=order_obj).delete()
+
+    # Re-render de la grilla con los mismos filtros del reporte
+    start_date = (request.POST.get('start-date') or '').strip()
+    end_date = (request.POST.get('end-date') or '').strip()
+    user_selected = request.POST.get('user')
+    way_to_pay = request.POST.get('way_to_pay')
+    destiny = request.POST.get('destiny')
+    service_type = request.POST.get('service_type')
+
+    subsidiary_obj = get_subsidiary_by_user(user_obj)
+    order_set = filter_report_orders(
+        subsidiary_obj, start_date, end_date,
+        service_type=service_type,
+        user_selected=user_selected,
+        way_to_pay=way_to_pay,
+        destiny=destiny,
+    )
+    order_dict = get_order_comodity_values(order_set=order_set)
+
+    tpl = loader.get_template('comercial/report_services_grid.html')
+    context = _report_grid_context(
+        order_dict, start_date, end_date, user_selected, way_to_pay, destiny,
+    )
+    return JsonResponse({
+        'message': message,
+        'grid': tpl.render(context, request)
+    }, status=HTTPStatus.OK)
+
+
+def get_modal_change(request):
+    if request.method == 'GET':
+        user_id = request.user.id
+        user_obj = User.objects.get(id=user_id)
+        subsidiary_obj = get_subsidiary_by_user(user_obj)
+        _subsidiary_origin = request.GET.get('_subsidiary_origin', '')
+        _order_id = request.GET.get('_order_id', '')
+        subsidiary_set = ''
+        # if subsidiary_obj.id == 1:
+
+        subsidiary_set = Subsidiary.objects.all().exclude(id=subsidiary_obj.id)
+
+        tpl = loader.get_template('comercial/new_destiny_comodity.html')
+        context = ({
+            'subsidiary_set': subsidiary_set,
+            'subsidiary_origin': _subsidiary_origin,
+            'order_id': _order_id,
+        })
+        return JsonResponse({
+            'grid': tpl.render(context, request),
+        }, status=HTTPStatus.OK)
+
+
+def change_destiny(request):
+    if request.method == 'POST':
+        order_id = request.POST.get('orden', '')
+        new_destiny = int(request.POST.get('new_destiny', ''))
+        new_subsidiary_destiny_obj = Subsidiary.objects.get(id=new_destiny)
+        order_obj = Order.objects.get(id=int(order_id))
+        commodity_obj = OrderCommodity.objects.filter(order=order_obj).first()
+        if commodity_obj is None:
+            commodity_obj = OrderCommodity(order=order_obj)
+        commodity_obj.office_destination = new_subsidiary_destiny_obj
+        commodity_obj.save()
+
+        return JsonResponse({
+            'message': 'Sucursal actualizada correctamente',
+            'destiny': new_subsidiary_destiny_obj.name,
+        }, status=HTTPStatus.OK)
+
+
+def get_modal_way_pay(request):
+    if request.method == 'GET':
+        user_id = request.user.id
+        user_obj = User.objects.get(id=user_id)
+        way_to_pay = request.GET.get('way_to_pay', '')
+        _order_id = request.GET.get('_order_id', '')
+        tpl = loader.get_template('comercial/new_way_to_pay_modal.html')
+
+        context = ({
+            'choices_type_payments': Order._meta.get_field('way_to_pay').choices,
+            'order_id': _order_id,
+        })
+        return JsonResponse({
+            'grid': tpl.render(context, request),
+        }, status=HTTPStatus.OK)
+
+
+def change_way_to_pay(request):
+    if request.method == 'POST':
+        order_id = request.POST.get('orden', '')
+        way_to_pay = str(request.POST.get('way_to_pay', ''))
+        order_obj = Order.objects.get(id=int(order_id))
+        order_obj.way_to_pay = way_to_pay
+        order_obj.save()
+        return JsonResponse({
+            'message': 'Cambio actualizado correctamente',
+            'way_to_pay': way_to_pay,
+            'total': order_obj.total,
+        }, status=HTTPStatus.OK)
+
+
+def save_truck_exit(request):
+    if request.method == 'GET':
+        programming_id = request.GET.get('programming_id', '')
+        truck_exit = request.GET.get('truck_exit', '')
+        programming_obj = Programming.objects.get(id=int(programming_id))
+        programming_obj.truck_exit = truck_exit
+        programming_obj.save()
+
+        return JsonResponse({
+            'success': True,
+        })
+    return JsonResponse({'error': True, 'message': 'Error de peticion.'})
+
+
+def check_bill(request):
+    if request.method == 'GET':
+        order_id = request.GET.get('order_id', '')
+        try:
+            order_bill = OrderBill.objects.get(order_id=order_id)
+        except OrderBill.DoesNotExist:
+            return JsonResponse({'success': False, 'message': 'Orden no encontrada.'}, status=HTTPStatus.NOT_FOUND)
+
+        if not (order_bill.link_xml and order_bill.link_cdr):
+            result = get_sale_by_id(order_bill.invoice_id)
+            if not result.get('success'):
+                return JsonResponse({'success': False, 'message': 'Orden sin comprobante electrónico'},
+                                    status=HTTPStatus.OK)
+
+            order_bill.link_xml = result.get('linkXml')
+            order_bill.link_cdr = result.get('linkCdr')
+            order_bill.save()
+
+        return JsonResponse({
+            'success': True,
+            'linkXml': order_bill.link_xml,
+            'linkCdr': order_bill.link_cdr,
+        }, status=HTTPStatus.OK)
+    return JsonResponse({'error': True, 'message': 'Error de peticion.'})
+
+
+def get_all_programmings(request):
+    if request.method == 'GET':
+        user_id = request.user.id
+        user_obj = User.objects.get(id=user_id)
+        subsidiary_obj = get_subsidiary_by_user(user_obj)
+        my_date = datetime.now()
+        formatdate = my_date.strftime("%Y-%m-%d")
+        
+        # Obtener fecha de la URL si se proporciona
+        date_param = request.GET.get('date', formatdate)
+        
+        # Convertir la fecha a objeto datetime
+        try:
+            search_date = datetime.strptime(date_param, "%Y-%m-%d").date()
+        except ValueError:
+            search_date = my_date.date()
+        
+        # Obtener todas las programaciones SOLO de trucks para la fecha especificada
+        programmings = Programming.objects.filter(
+            departure_date=search_date,
+            truck__isnull=False
+        ).select_related('truck', 'subsidiary')
+        
+        # Agrupar por placa
+        trucks_programmings = {}
+        for programming in programmings:
+            license_plate = programming.truck.license_plate
+            if license_plate not in trucks_programmings:
+                trucks_programmings[license_plate] = {
+                    'truck': programming.truck,
+                    'programmings': []
+                }
+            trucks_programmings[license_plate]['programmings'].append(programming)
+
+        return render(request, 'comercial/get_trucks_programmings.html', {
+            'subsidiary_obj': subsidiary_obj,
+            'user_obj': user_obj,
+            'date_now': formatdate,
+            'search_date': search_date,
+            'trucks_programmings': trucks_programmings,
+        })
+
+
+def get_trucks_programming_grid(request):
+    if request.method == 'GET':
+        user_id = request.user.id
+        user_obj = User.objects.get(id=user_id)
+        subsidiary_obj = get_subsidiary_by_user(user_obj)
+        my_date = datetime.now()
+        formatdate = my_date.strftime("%Y-%m-%d")
+        
+        # Obtener parámetros de la URL
+        date_param = request.GET.get('date', formatdate)
+        license_plate = request.GET.get('plate', '')
+        
+        # Convertir la fecha a objeto datetime
+        try:
+            search_date = datetime.strptime(date_param, "%Y-%m-%d").date()
+        except ValueError:
+            search_date = my_date.date()
+        
+        # Obtener programaciones para la placa y fecha específicas
+        programmings = Programming.objects.filter(
+            departure_date=search_date
+        ).select_related('truck', 'subsidiary')
+
+        if license_plate:
+            programmings = programmings.filter(truck__license_plate=license_plate)
+
+        vehicle_info = None
+        if license_plate:
+            truck = Truck.objects.filter(license_plate=license_plate).first()
+            if truck:
+                vehicle_info = {'truck': truck}
+
+        return render(request, 'comercial/get_trucks_programming_grid.html', {
+            'subsidiary_obj': subsidiary_obj,
+            'user_obj': user_obj,
+            'date_now': formatdate,
+            'search_date': search_date,
+            'license_plate': license_plate,
+            'vehicle_info': vehicle_info,
+            'programmings': programmings,
+        })
+
+
+# ----------------------- Remission guides assignment -----------------------
+
+class GuideAssignmentView(TemplateView):
+    """Asignación de órdenes de encomienda a una programación, sin guías de remisión."""
+    template_name = 'comercial/guide_assignment.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        user_obj = self.request.user
+        subsidiary_obj = get_subsidiary_by_user(user_obj)
+        today = date.today()
+        date_param = self.request.GET.get('date') or today.strftime('%Y-%m-%d')
+        try:
+            search_date = datetime.strptime(date_param, '%Y-%m-%d').date()
+        except ValueError:
+            search_date = today
+
+        programmings = Programming.objects.filter(
+            subsidiary=subsidiary_obj,
+            departure_date=search_date,
+            service_type__in=ASSIGNABLE_PROGRAMMING_TYPES,
+            status__in=['P', 'R'],
+        ).select_related(
+            'truck',
+            'truck__truck_model',
+            'truck__truck_model__truck_brand',
+            'subsidiary',
+            'company',
+            'route__destination',
+            'cargo_manifest',
+        ).prefetch_related(
+            'assigned_orders__encomienda__office_destination',
+            'assigned_orders__encomienda__delivery_destination',
+        ).order_by('truck_exit', 'id')
+        programmings = list(programmings)
+        requested_id = self.request.GET.get('programming') or ''
+        selected_programming_id = int(requested_id) if str(requested_id).isdigit() else None
+        if selected_programming_id not in {item.id for item in programmings}:
+            selected_programming_id = programmings[0].id if programmings else None
+        for programming in programmings:
+            cargo_orders = [
+                order for order in programming.assigned_orders.all()
+                if order.type_order == 'E' and order.status in ('S', 'T')
+            ]
+            programming.assigned_count = len(cargo_orders)
+            programming.route_destination = route_final_destination(programming)
+            programming.is_selected = programming.id == selected_programming_id
+            programming.manifest_destinations_json = json.dumps(
+                unique_destination_labels(cargo_orders),
+            )
+
+        subsidiary_destinations = []
+        seen_destinations = set()
+        for sub in Subsidiary.objects.filter(is_enabled=True).order_by('short_name', 'name'):
+            label = (sub.name or sub.short_name or '').strip().upper()
+            if label and label not in seen_destinations:
+                seen_destinations.add(label)
+                subsidiary_destinations.append(label)
+
+        pending_orders = Order.objects.filter(
+            subsidiary=subsidiary_obj,
+            type_order='E',
+            service_type='E',
+            status='P',
+            programming__isnull=True,
+        ).select_related(
+            'encomienda__office_destination',
+            'client',
+            'user',
+            'orderbill',
+        ).prefetch_related(
+            'orderaction_set__client',
+            'orderdetail_set',
+        ).order_by('-id')[:200]
+
+        assigned_orders = Order.objects.filter(
+            type_order='E',
+            status__in=['S', 'T'],
+            programming__departure_date=search_date,
+            programming__subsidiary=subsidiary_obj,
+            programming__service_type__in=ASSIGNABLE_PROGRAMMING_TYPES,
+        ).select_related(
+            'orderbill', 'encomienda__office_destination',
+            'programming', 'programming__truck', 'truck',
+        ).order_by('-id')
+
+        cargo_manifests = CargoManifest.objects.filter(
+            programming__departure_date=search_date,
+            programming__subsidiary=subsidiary_obj,
+            programming__service_type__in=ASSIGNABLE_PROGRAMMING_TYPES,
+        ).exclude(status='X').select_related(
+            'programming', 'truck',
+        )
+
+        context.update({
+            'search_date': search_date,
+            'selected_programming_id': selected_programming_id,
+            'programmings': programmings,
+            'pending_orders': pending_orders,
+            'assigned_orders': assigned_orders,
+            'cargo_manifests': cargo_manifests,
+            'subsidiary': subsidiary_obj,
+            'manifest_subsidiary_destinations_json': json.dumps(subsidiary_destinations),
+        })
+        return context
+
+
+def _order_service_label(order_obj):
+    """Etiqueta legible de la orden de servicio: serie-correlativo o OS-id."""
+    if (order_obj.order_serial or '').strip() and (order_obj.order_correlative or '').strip():
+        return f'{order_obj.order_serial}-{order_obj.order_correlative}'
+    return f'OS-{order_obj.id}'
+
+
+def _recaudos_cashflows_for_subsidiary(subsidiary_obj, start_date, end_date):
+    """Cobros realizados en esta sede por encomiendas emitidas en otras sedes."""
+    return CashFlow.objects.filter(
+        cash__subsidiary=subsidiary_obj,
+        type='E',
+        order__type_order='E',
+        order__isnull=False,
+        transaction_date__range=[start_date, end_date],
+    ).exclude(
+        order__subsidiary=subsidiary_obj,
+    ).select_related(
+        'order', 'order__subsidiary', 'order__user', 'order__company', 'order__orderbill',
+        'order__encomienda__office_destination', 'order__encomienda__office_origin',
+        'order__encomienda__delivery_destination', 'order__client', 'cash', 'user',
+    ).prefetch_related(
+        Prefetch('order__orderdetail_set', queryset=OrderDetail.objects.select_related('unit')),
+        Prefetch('order__orderaction_set', queryset=OrderAction.objects.select_related('client', 'order_addressee')),
+    ).order_by('transaction_date', 'id')
+
+
+def _recaudo_rows(cashflow_qs):
+    rows = []
+    seen = set()
+    for cf in cashflow_qs:
+        order = cf.order
+        if not order:
+            continue
+        # avoid duplicate order+cashflow weirdness; keep cashflow rows (a collection event)
+        key = cf.id
+        if key in seen:
+            continue
+        seen.add(key)
+
+        sender = ''
+        addressee = ''
+        for oa in order.orderaction_set.all():
+            if oa.type == 'R' and not sender:
+                sender = (oa.client.names if oa.client_id else (oa.order_addressee.names if oa.order_addressee_id else '')) or ''
+            elif oa.type == 'D' and not addressee:
+                addressee = (oa.client.names if oa.client_id else (oa.order_addressee.names if oa.order_addressee_id else '')) or ''
+
+        detail = ''
+        detail_obj = next(iter(order.orderdetail_set.all()), None)
+        if detail_obj:
+            detail = (detail_obj.description or '').strip()
+
+        origin_name = ''
+        encomienda = getattr(order, 'encomienda', None)
+        if encomienda and encomienda.office_origin_id:
+            origin_name = encomienda.office_origin.name or encomienda.office_origin.short_name or ''
+        elif order.subsidiary_id:
+            origin_name = order.subsidiary.name or ''
+
+        collector = _user_display_name(cf.user) if cf.user_id else _user_display_name(order.user)
+
+        amount = _money_value(cf.total)
+        doc_label = '-'
+        if (order.serial or '').strip() and order.correlative_sale:
+            doc_label = f"{order.serial}-{str(order.correlative_sale).zfill(6)}"
+        elif order.correlative_sale:
+            doc_label = str(order.correlative_sale).zfill(6)
+
+        rows.append({
+            'id': cf.id,
+            'order_id': order.id,
+            'date': cf.transaction_date,
+            'order_service_number': _order_service_label(order),
+            'serial': order.serial or '',
+            'correlative_sale': order.correlative_sale or '',
+            'document_label': doc_label,
+            'sender': (sender or '-').upper(),
+            'addressee': (addressee or '-').upper(),
+            'detail': (detail or '-').upper(),
+            'origin': (origin_name or '-').upper(),
+            'collector': collector or '-',
+            'payment_method': _payment_method_label_local(cf.payment_method),
+            'total': amount,
+            'total_display': f"{amount:.2f}",
+            'status': order.status,
+        })
+    return rows
+
+
+def _recaudos_total(rows):
+    total = decimal.Decimal('0.00')
+    for row in rows:
+        if row.get('status') == 'A':
+            continue
+        total += _money_value(row.get('total'))
+    return total.quantize(decimal.Decimal('0.00'), rounding=decimal.ROUND_HALF_EVEN)
 
 
 def _report_payment_totals(order_dict):

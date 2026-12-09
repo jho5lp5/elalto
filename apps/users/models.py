@@ -14,6 +14,11 @@ class Company(models.Model):
         default='',
         help_text='Token de 4FACT. Se guarda en la empresa y no en el código.',
     )
+    allow_reparto = models.BooleanField(
+        'Encomiendas de reparto',
+        default=False,
+        help_text='Habilita el tipo reparto en emisión, reportes y opciones relacionadas.',
+    )
     is_enabled = models.BooleanField(default=True)
 
     def __str__(self):

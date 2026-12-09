@@ -382,6 +382,8 @@ class ElAltoFlowTests(TestCase):
             self.assertTrue(result.get('dry_run'), result)
 
     def test_ticket_print_uses_bill_layout(self):
+        from unittest.mock import patch
+
         self.client.get(f'/comercial/pasajes/{self.programming.id}/')
         seat = ProgrammingSeat.objects.filter(programming=self.programming, status='L').first()
         sale = self.client.post(
@@ -400,18 +402,192 @@ class ElAltoFlowTests(TestCase):
             content_type='application/json',
         )
         self.assertEqual(sale.status_code, 200, sale.content)
-        printed = self.client.get(sale.json()['print_url'])
+        with patch('apps.comercial.pdf_service_guides._qr_block') as qr_mock:
+            printed = self.client.get(sale.json()['print_url'])
+            qr_mock.assert_not_called()
         text = _pdf_text(printed.content)
         self.assertIn('TICKET', text)
         self.assertIn('SER TRANSPORTE RUTA LIMA - HUANCAYO', text)
         self.assertIn('23.00', text)
         self.assertIn('OP. EXONERADA', text)
         self.assertIn('0.00', text)
-        self.assertIn('Representación impresa del TICKET', text)
-        self.assertIn('https://www.tuf4ct.com/cpe', text)
+        self.assertNotIn('Representación impresa', text)
+        self.assertNotIn('https://www.tuf4ct.com/cpe', text)
+        self.assertNotIn('SUNAT', text)
         self.assertIn('ASIENTO:', text)
         self.assertIn('ALT-101', text)
         self.assertIn('Gracias por viajar con nosotros', text)
+
+    def test_bill_order_commodity_uses_passenger_contact_layout(self):
+        Subsidiary.objects.create(
+            name='Arequipa',
+            short_name='AQP',
+            public_contacts='Pasajes: 928125969',
+        )
+        Subsidiary.objects.create(
+            name='Camaná',
+            short_name='CAM',
+            public_contacts=(
+                'Pasajes: 901437239\n'
+                'Encomiendas: 935059374\n'
+                'Pedregal, pasajes y encomiendas: 910258178'
+            ),
+        )
+        Subsidiary.objects.create(
+            name='Pedregal',
+            short_name='PED',
+            public_contacts='Pasajes y encomiendas: 928153698',
+        )
+        order = Order.objects.create(
+            type_order='E',
+            service_type='E',
+            type_document='B',
+            serial='B001',
+            correlative_sale='000123',
+            user=self.user,
+            subsidiary=self.origin,
+            company=self.company,
+            total=Decimal('25.00'),
+        )
+        printed = self.client.get(f'/comercial/print_bill_order_commodity/{order.id}/')
+        self.assertEqual(printed.status_code, 200)
+        self.assertEqual(printed['Content-Type'], 'application/pdf')
+        text = _pdf_text(printed.content)
+        self.assertIn('AREQUIPA Pasajes: 928 125 969', text)
+        self.assertIn('CAMANÁ Pasajes y encomiendas: 901 437 239 / 935 059 374', text)
+        self.assertIn('PEDREGAL Pasajes y encomiendas: 910 258 178 / 928 153 698', text)
+        self.assertNotIn('935059374', text)
+        self.assertNotIn('Pedregal, pasajes y encomiendas', text)
+
+    def test_company_allow_reparto_permission_controls_visibility_and_reports(self):
+        from django.utils import timezone
+        from apps.sales.models import OrderCommodity
+
+        self.user.is_staff = True
+        self.user.save(update_fields=['is_staff'])
+        self.client.login(username='ventanilla', password='secret123')
+
+        today = timezone.localdate().strftime('%Y-%m-%d')
+        office_order = Order.objects.create(
+            type_order='E',
+            service_type='E',
+            user=self.user,
+            subsidiary=self.origin,
+            company=self.company,
+            total=Decimal('15.00'),
+        )
+        OrderCommodity.objects.create(
+            order=office_order,
+            office_origin=self.origin,
+            office_destination=self.destination,
+            type_guide='O',
+        )
+        reparto_order = Order.objects.create(
+            type_order='E',
+            service_type='E',
+            user=self.user,
+            subsidiary=self.origin,
+            company=self.company,
+            total=Decimal('30.00'),
+        )
+        OrderCommodity.objects.create(
+            order=reparto_order,
+            office_origin=self.origin,
+            type_guide='R',
+            address_delivery='AV. EJERCITO 100',
+            ubigeo_delivery='040101',
+        )
+
+        # Por defecto allow_reparto=False: empresa lista muestra botón Permisos y Sin reparto
+        companies_page = self.client.get('/users/companies/')
+        self.assertEqual(companies_page.status_code, 200)
+        self.assertContains(companies_page, 'btn-company-permissions')
+        self.assertContains(companies_page, 'Sin reparto')
+
+        # Modal de permisos carga con el campo Encomiendas de reparto
+        perm_modal = self.client.get(f'/users/companies/{self.company.id}/permissions/form/')
+        self.assertEqual(perm_modal.status_code, 200)
+        self.assertIn('Encomiendas de reparto', perm_modal.json()['grid'])
+
+        # Con permiso desactivado:
+        dash = self.client.get('/')
+        self.assertEqual(dash.status_code, 200)
+        self.assertNotContains(dash, '/comercial/reparto_report/')
+        self.assertNotContains(dash, '/sales/delivery-destinations/')
+
+        guide = self.client.get('/comercial/new_guide/')
+        self.assertEqual(guide.status_code, 200)
+        self.assertContains(guide, '<option value="O">OFICINA</option>', html=False)
+        self.assertNotContains(guide, '<option value="R">REPARTO</option>', html=False)
+        self.assertNotContains(guide, 'Destino de reparto')
+
+        blocked_order = self.client.get('/comercial/create_order/', {
+            'orders': json.dumps({
+                'Serial': 'T001',
+                'Correlative': '1',
+                'Client_Sender': 'JUAN',
+                'Client_Sender_phone': '999888777',
+                'Client_Sender_nro_document': '12345678',
+                'Subsidiary_origin': str(self.origin.id),
+                'Subsidiary_destiny': '0',
+                'Way_to_pay': 'D',
+                'Type': 'T',
+                'Type_Guide': 'R',
+                'Delivery_Destination': '1',
+                'Address_Delivery': 'CALLE 1',
+                'Arrival_Time': '10:00',
+                'User': self.user.id,
+            }),
+        })
+        self.assertEqual(blocked_order.status_code, 403)
+
+        self.assertEqual(self.client.get('/comercial/reparto_report/').status_code, 403)
+
+        total_get_off = self.client.get('/comercial/total_commodity_report/')
+        self.assertEqual(total_get_off.status_code, 200)
+        self.assertNotContains(total_get_off, 'id="total-type-guide"')
+
+        total_post_off = self.client.post('/comercial/total_commodity_report/', {
+            'start-date': today,
+            'end-date': today,
+            'origin-subsidiary': str(self.origin.id),
+        })
+        self.assertEqual(total_post_off.status_code, 200)
+        grid_off = total_post_off.json()['grid']
+        self.assertIn('Encomiendas de oficina', grid_off)
+        self.assertNotIn('Encomiendas de reparto', grid_off)
+
+        # Activar permiso desde /users/companies/<id>/permissions/save/
+        save_on = self.client.post(
+            f'/users/companies/{self.company.id}/permissions/save/',
+            {'allow_reparto': 'on'},
+        )
+        self.assertEqual(save_on.status_code, 200)
+        self.company.refresh_from_db()
+        self.assertTrue(self.company.allow_reparto)
+
+        dash_on = self.client.get('/')
+        self.assertContains(dash_on, '/comercial/reparto_report/')
+        self.assertContains(dash_on, '/sales/delivery-destinations/')
+
+        guide_on = self.client.get('/comercial/new_guide/')
+        self.assertContains(guide_on, '<option value="R">REPARTO</option>', html=False)
+        self.assertContains(guide_on, 'Destino de reparto')
+
+        self.assertEqual(self.client.get('/comercial/reparto_report/').status_code, 200)
+
+        total_get_on = self.client.get('/comercial/total_commodity_report/')
+        self.assertContains(total_get_on, 'id="total-type-guide"')
+
+        total_post_on = self.client.post('/comercial/total_commodity_report/', {
+            'start-date': today,
+            'end-date': today,
+            'origin-subsidiary': str(self.origin.id),
+        })
+        self.assertEqual(total_post_on.status_code, 200)
+        grid_on = total_post_on.json()['grid']
+        self.assertIn('Encomiendas de oficina', grid_on)
+        self.assertIn('Encomiendas de reparto', grid_on)
 
 
 def _pdf_unescape(value):

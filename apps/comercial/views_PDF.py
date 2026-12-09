@@ -2819,6 +2819,237 @@ def print_manifest_passengers_old(request, pk=None):  # Manifiesto de Pasajeros 
     return response
 
 
+def _collect_recaudos_rows_for_pdf(subsidiary_obj, start_date, end_date):
+    from apps.accounting.views import CashFlow
+    from apps.sales.models import OrderDetail, OrderAction
+    from django.db.models import Prefetch
+    qs = CashFlow.objects.filter(
+        cash__subsidiary=subsidiary_obj,
+        type='E',
+        order__type_order='E',
+        order__isnull=False,
+        transaction_date__range=[start_date, end_date],
+    ).exclude(
+        order__subsidiary=subsidiary_obj,
+    ).select_related(
+        'order', 'order__subsidiary', 'order__user', 'order__encomienda__office_origin', 'cash', 'user',
+    ).prefetch_related(
+        Prefetch('order__orderdetail_set', queryset=OrderDetail.objects.select_related('unit')),
+        Prefetch('order__orderaction_set', queryset=OrderAction.objects.select_related('client', 'order_addressee')),
+    ).order_by('transaction_date', 'id')
+
+    rows = []
+    total = decimal.Decimal('0.00')
+    for cf in qs:
+        order = cf.order
+        if not order:
+            continue
+        sender = ''
+        addressee = ''
+        for oa in order.orderaction_set.all():
+            if oa.type == 'R' and not sender:
+                sender = (oa.client.names if oa.client_id else (oa.order_addressee.names if oa.order_addressee_id else '')) or ''
+            elif oa.type == 'D' and not addressee:
+                addressee = (oa.client.names if oa.client_id else (oa.order_addressee.names if oa.order_addressee_id else '')) or ''
+        detail = ''
+        detail_obj = next(iter(order.orderdetail_set.all()), None)
+        if detail_obj:
+            detail = (detail_obj.description or '').strip()
+        origin_name = ''
+        encomienda = getattr(order, 'encomienda', None)
+        if encomienda and encomienda.office_origin_id:
+            origin_name = encomienda.office_origin.name or encomienda.office_origin.short_name or ''
+        elif order.subsidiary_id:
+            origin_name = order.subsidiary.name or ''
+        os_serial = (order.order_serial or '').strip() or '-'
+        os_corr = (order.order_correlative or '').strip()
+        os_nro = os_corr.zfill(4) if os_corr else '-'
+        if (order.serial or '').strip() and (order.correlative_sale or '').strip():
+            bill_label = f"{order.serial}-{str(order.correlative_sale).strip().zfill(4)}"
+        else:
+            bill_label = '-'
+        amount = decimal.Decimal(str(cf.total or 0)).quantize(decimal.Decimal('0.00'), rounding=decimal.ROUND_HALF_EVEN)
+        if order.status != 'A':
+            total += amount
+        rows.append({
+            'date': cf.transaction_date.strftime('%d/%m/%Y') if cf.transaction_date else '-',
+            'os_serial': os_serial,
+            'os_nro': os_nro,
+            'bill': bill_label,
+            'sender': (sender or '-').upper(),
+            'addressee': (addressee or '-').upper(),
+            'detail': (detail or '-').upper(),
+            'origin': (origin_name or '-').upper(),
+            'amount': amount,
+            'status': order.status,
+        })
+    return rows, total.quantize(decimal.Decimal('0.00'), rounding=decimal.ROUND_HALF_EVEN)
+
+
+def print_report_general_commodity(request, start_date=None, end_date=None, user_selected=None, way_to_pay=None,
+                                   destiny=None):
+
+    _a4_landscape = landscape(A4)
+    ml = 0.25 * inch
+    mr = 0.25 * inch
+    ms = 0.25 * inch
+    mi = 0.25 * inch
+    _bts = 11.69 * inch - ml - mr
+
+    date = datetime.now()
+    _formatdate = date.strftime("%d/%m/%Y")
+    user_obj = request.user
+    subsidiary_obj = get_subsidiary_by_user(user_obj)
+
+    order_set = filter_report_orders(
+        subsidiary_obj, start_date, end_date,
+        user_selected=user_selected,
+        way_to_pay=way_to_pay,
+        destiny=destiny,
+    ).order_by('id')
+
+    elements = []
+
+    title = Table([('REPORTE GENERAL ENCOMIENDAS',)], colWidths=[_bts])
+    title.setStyle(TableStyle([
+        ('FONTNAME', (0, 0), (-1, -1), 'Square-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 12),
+        ('ALIGNMENT', (0, 0), (-1, -1), 'CENTER'),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+    ]))
+    elements.append(title)
+
+    sub = Table([(f'Sede: {subsidiary_obj.name}    Periodo: {start_date} al {end_date}    Emitido: {_formatdate}',)], colWidths=[_bts])
+    sub.setStyle(TableStyle([
+        ('FONTNAME', (0, 0), (-1, -1), 'Square'),
+        ('FONTSIZE', (0, 0), (-1, -1), 7),
+        ('ALIGNMENT', (0, 0), (-1, -1), 'CENTER'),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+    ]))
+    elements.append(sub)
+
+    # Section 1: Encomiendas
+    elements.append(Table([('ENCOMIENDAS DE LA SEDE',)], colWidths=[_bts], style=TableStyle([
+        ('FONTNAME',(0,0),(-1,-1),'Square-Bold'),('FONTSIZE',(0,0),(-1,-1),8),
+        ('BACKGROUND',(0,0),(-1,-1),colors.HexColor('#eaf2f7')),('TEXTCOLOR',(0,0),(-1,-1),colors.HexColor('#1f3f58')),
+        ('LEFTPADDING',(0,0),(-1,-1),6),('TOPPADDING',(0,0),(-1,-1),4),('BOTTOMPADDING',(0,0),(-1,-1),4),
+    ])))
+    elements.append(Spacer(1, 4))
+
+    td_title = ('FECHA', 'SERIE\nOS', 'NRO.\nOS', 'COMPROB.', 'REMITENTE', 'DESTINATARIO', 'DESTINO', 'PAGO\nCONTADO', 'PAGO\nDESTINO', 'USUARIO')
+    colw = [_bts*0.08,_bts*0.06,_bts*0.06,_bts*0.1,_bts*0.16,_bts*0.16,_bts*0.1,_bts*0.07,_bts*0.07,_bts*0.14]
+    rows = [td_title]
+    cont_counted = decimal.Decimal('0.00')
+    cont_destination_payment = decimal.Decimal('0.00')
+    for o in order_set:
+        _total_pay_counted = decimal.Decimal('0.00')
+        _total_pay_destiny = decimal.Decimal('0.00')
+        amount = decimal.Decimal(str(o.sum_total_details() or o.total or 0)).quantize(decimal.Decimal('0.00'), rounding=decimal.ROUND_HALF_EVEN)
+        if o.status != 'A':
+            if o.way_to_pay == 'C':
+                _total_pay_counted = amount
+                cont_counted += amount
+            elif o.way_to_pay == 'D':
+                _total_pay_destiny = amount
+                cont_destination_payment += amount
+        encomienda = getattr(o, 'encomienda', None)
+        destiny_obj = (encomienda.office_destination.short_name or '-') if (encomienda and encomienda.office_destination_id) else '-'
+        user_label = o.user.username if o.user_id else '-'
+        worker = o.user.worker_set.last() if o.user_id else None
+        if worker and getattr(worker, 'employee_id', None):
+            user_label = worker.employee.names or user_label
+        os_serial = (o.order_serial or '').strip() or '-'
+        os_corr = (o.order_correlative or '').strip()
+        os_nro = os_corr.zfill(4) if os_corr else '-'
+        if o.type_document in ('B', 'F') and (o.serial or '').strip() and (o.correlative_sale or '').strip():
+            bill_label = f'{o.serial}-{str(o.correlative_sale).strip().zfill(4)}'
+        else:
+            bill_label = '-'
+        sender = '-'
+        addressee = '-'
+        for oa in o.orderaction_set.all():
+            if oa.type == 'R' and sender == '-':
+                sender = (oa.client.names if oa.client_id else (oa.order_addressee.names if oa.order_addressee_id else '-')) or '-'
+            elif oa.type == 'D' and addressee == '-':
+                addressee = (oa.client.names if oa.client_id else (oa.order_addressee.names if oa.order_addressee_id else '-')) or '-'
+        rows.append((
+            o.transfer_date.strftime('%d/%m/%Y') if o.transfer_date else '-',
+            os_serial, os_nro, bill_label,
+            (sender or '-').upper()[:28], (addressee or '-').upper()[:28], destiny_obj,
+            f'{_total_pay_counted:.2f}' if _total_pay_counted else '0.00',
+            f'{_total_pay_destiny:.2f}' if _total_pay_destiny else '0.00',
+            (user_label or '-')[:22],
+        ))
+    if len(rows) == 1:
+        rows.append(('-', '-', '-', '-', 'SIN ENCOMIENDAS', '-', '-', '0.00', '0.00', '-'))
+
+    t1 = Table(rows, colWidths=colw, repeatRows=1)
+    t1.setStyle(TableStyle([
+        ('FONTNAME',(0,0),(-1,-1),'Square'),('FONTSIZE',(0,0),(-1,-1),6),('GRID',(0,0),(-1,-1),0.4,colors.grey),
+        ('BACKGROUND',(0,0),(-1,0),colors.HexColor('#2f5f7f')),('TEXTCOLOR',(0,0),(-1,0),colors.white),
+        ('FONTNAME',(0,0),(-1,0),'Square-Bold'),('ALIGN',(0,0),(-1,-1),'CENTER'),('VALIGN',(0,0),(-1,-1),'MIDDLE'),
+        ('ALIGN',(4,1),(6,-1),'LEFT'),('ALIGN',(7,1),(8,-1),'RIGHT'),
+        ('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white, colors.HexColor('#f7fafc')]),
+        ('TOPPADDING',(0,0),(-1,-1),2.5),('BOTTOMPADDING',(0,0),(-1,-1),2.5),
+    ]))
+    elements.append(t1)
+    elements.append(Spacer(1, 6))
+    totals1 = Table([
+        ['', 'TOTAL PAGO CONTADO:', f'S/ {cont_counted:.2f}', 'TOTAL PAGO DESTINO:', f'S/ {cont_destination_payment:.2f}', 'TOTAL ENCOMIENDAS:', f'S/ {(cont_counted + cont_destination_payment):.2f}'],
+    ], colWidths=[_bts*0.22,_bts*0.14,_bts*0.1,_bts*0.14,_bts*0.1,_bts*0.16,_bts*0.14])
+    totals1.setStyle(TableStyle([
+        ('FONTNAME',(0,0),(-1,-1),'Square-Bold'),('FONTSIZE',(0,0),(-1,-1),7),('ALIGN',(1,0),(-1,-1),'RIGHT'),
+        ('TEXTCOLOR',(2,0),(2,0),colors.HexColor('#1f7a67')),('TEXTCOLOR',(4,0),(4,0),colors.HexColor('#c2410c')),
+        ('TOPPADDING',(0,0),(-1,-1),2),('BOTTOMPADDING',(0,0),(-1,-1),6),
+    ]))
+    elements.append(totals1)
+
+    # Section 2: Recaudos
+    elements.append(Spacer(1, 4))
+    elements.append(Table([('RECAUDOS (COBROS DE ENCOMIENDAS DE OTRAS SUCURSALES)',)], colWidths=[_bts], style=TableStyle([
+        ('FONTNAME',(0,0),(-1,-1),'Square-Bold'),('FONTSIZE',(0,0),(-1,-1),8),
+        ('BACKGROUND',(0,0),(-1,-1),colors.HexColor('#fff4ee')),('TEXTCOLOR',(0,0),(-1,-1),colors.HexColor('#8a3b12')),
+        ('LEFTPADDING',(0,0),(-1,-1),6),('TOPPADDING',(0,0),(-1,-1),4),('BOTTOMPADDING',(0,0),(-1,-1),4),
+    ])))
+    elements.append(Spacer(1, 4))
+
+    recaudo_rows, recaudo_total = _collect_recaudos_rows_for_pdf(subsidiary_obj, start_date, end_date)
+    r_title = ('FECHA\nCOBRO','SERIE\nOS','NRO.\nOS','COMPROB.','REMITENTE','DESTINATARIO','DETALLE','ORIGEN','IMPORTE')
+    r_colw = [_bts*0.08,_bts*0.06,_bts*0.06,_bts*0.1,_bts*0.16,_bts*0.16,_bts*0.14,_bts*0.14,_bts*0.1]
+    r_rows = [r_title]
+    for r in recaudo_rows:
+        r_rows.append((r['date'], r['os_serial'], r['os_nro'], r['bill'], r['sender'][:26], r['addressee'][:26], r['detail'][:28], r['origin'][:20], f"{r['amount']:.2f}"))
+    if len(r_rows) == 1:
+        r_rows.append(('-', '-', '-', '-', 'SIN RECAUDOS', '-', '-', '-', '0.00'))
+    t2 = Table(r_rows, colWidths=r_colw, repeatRows=1)
+    t2.setStyle(TableStyle([
+        ('FONTNAME',(0,0),(-1,-1),'Square'),('FONTSIZE',(0,0),(-1,-1),6),('GRID',(0,0),(-1,-1),0.4,colors.grey),
+        ('BACKGROUND',(0,0),(-1,0),colors.HexColor('#b85c2a')),('TEXTCOLOR',(0,0),(-1,0),colors.white),
+        ('FONTNAME',(0,0),(-1,0),'Square-Bold'),('ALIGN',(0,0),(-1,-1),'CENTER'),('VALIGN',(0,0),(-1,-1),'MIDDLE'),
+        ('ALIGN',(4,1),(7,-1),'LEFT'),('ALIGN',(8,1),(8,-1),'RIGHT'),
+        ('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white, colors.HexColor('#fffaf7')]),
+        ('TOPPADDING',(0,0),(-1,-1),2.5),('BOTTOMPADDING',(0,0),(-1,-1),2.5),
+    ]))
+    elements.append(t2)
+    elements.append(Spacer(1, 6))
+    elements.append(Table([['', '', '', '', '', '', 'TOTAL RECAUDOS:', f'S/ {recaudo_total:.2f}']], colWidths=[_bts*0.08,_bts*0.06,_bts*0.06,_bts*0.1,_bts*0.16,_bts*0.16,_bts*0.14,_bts*0.14,_bts*0.1], style=TableStyle([
+        ('FONTNAME',(0,0),(-1,-1),'Square-Bold'),('FONTSIZE',(0,0),(-1,-1),7.5),('ALIGN',(6,0),(-1,-1),'RIGHT'),
+        ('TEXTCOLOR',(7,0),(7,0),colors.HexColor('#8a3b12')),
+        ('LINEABOVE',(6,0),(-1,0),0.7,colors.HexColor('#b85c2a')),
+        ('TOPPADDING',(0,0),(-1,-1),4),
+    ])))
+
+    buff = io.BytesIO()
+    doc = SimpleDocTemplate(buff, pagesize=_a4_landscape, rightMargin=mr, leftMargin=ml, topMargin=ms, bottomMargin=mi, title='Reporte General de Encomiendas')
+    doc.build(elements)
+    response = HttpResponse(content_type='application/pdf')
+    response['Content-Disposition'] = 'attachment; filename="ReporteGeneralEncomiendas_[{}].pdf"'.format(_formatdate)
+    response.write(buff.getvalue())
+    buff.close()
+    return response
+
+
 def print_report_commodity(request, start_date=None, end_date=None, user_selected=None, way_to_pay=None,
                            destiny=None):  # reporte de encomiendas
 

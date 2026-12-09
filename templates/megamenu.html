@@ -72,13 +72,14 @@
 
                 <ul class="submenu">
 
-                    <li><a href="{% url 'comercial:total_commodity_report' %}"><i class="fas fa-layer-group"></i> Reporte total de encomiendas</a></li>
-
                     <li><a href="{% url 'comercial:report_comodity_grid' %}"><i class="fas fa-file-alt"></i> Reporte de encomiendas</a></li>
-
                     <li><a href="{% url 'comercial:reception_report' %}"><i class="fas fa-box-open"></i> Recepción de encomiendas</a></li>
+                    <li><a href="{% url 'comercial:report_general_comodity_grid' %}"><i class="fas fa-layer-group"></i> Reporte general encomiendas</a></li>
 
+                    {% if allow_reparto %}
                     <li><a href="{% url 'comercial:reparto_report' %}"><i class="fas fa-truck"></i> Reparto de encomiendas</a></li>
+                    {% endif %}
+                    <li><a href="{% url 'comercial:total_commodity_report' %}"><i class="fas fa-layer-group"></i> Reporte total encomiendas</a></li>
 
                     <li><a href="{% url 'sales:electronic_voucher_report' %}"><i class="fas fa-file-invoice-dollar"></i> Comprobantes electrónicos</a></li>
 
@@ -102,7 +103,9 @@
 
                     <li><a href="{% url 'sales:unit_list' %}"><i class="fas fa-ruler-combined"></i> Unidades de medida</a></li>
 
+                    {% if allow_reparto %}
                     <li><a href="{% url 'sales:delivery_destination_list' %}"><i class="fas fa-map-marked-alt"></i> Destinos de reparto</a></li>
+                    {% endif %}
 
                 </ul>
 

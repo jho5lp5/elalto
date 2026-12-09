@@ -1,0 +1,40 @@
+<div class="modal-dialog modal-md modal-dialog-scrollable">
+    <div class="modal-content rv-modal">
+        <div class="modal-header">
+            <div>
+                <h5 class="modal-title"><i class="fas fa-key"></i> Permisos de empresa</h5>
+                <p class="rv-modal-subtitle mb-0">{{ company.business_name }}</p>
+            </div>
+            <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+        <form id="company-permissions-modal-form"
+              data-action="{% url 'users:save_company_permissions' company.id %}">
+            {% csrf_token %}
+            <div class="modal-body">
+                <div class="rv-modal-hint">
+                    <i class="fas fa-info-circle"></i>
+                    Active o desactive los módulos disponibles para esta empresa.
+                </div>
+                <div class="rv-form-group mb-0">
+                    <label class="rv-checkbox-label d-flex align-items-start gap-2" for="{{ form.allow_reparto.id_for_label }}">
+                        {{ form.allow_reparto }}
+                        <span>
+                            <strong>{{ form.allow_reparto.label }}</strong>
+                            <small class="d-block text-muted">
+                                Muestra el tipo de encomienda Reparto, el submenú Reparto de encomiendas, destinos de reparto y el bloque de reparto en el reporte total.
+                            </small>
+                        </span>
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="rv-btn rv-btn-outline" data-dismiss="modal">Cancelar</button>
+                <button type="submit" class="rv-btn rv-btn-success">
+                    <i class="fas fa-save"></i> Guardar permisos
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
