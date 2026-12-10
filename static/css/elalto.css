@@ -1653,9 +1653,78 @@ textarea.is-filled {
         grid-template-columns: 1fr;
     }
 }
-#programmings.rv-table-wrap { overflow-x: auto; }
-#programming-data-grid { min-width: 780px; }
-#programming-data-grid.dataTable { width: 100% !important; }
+#programmings.rv-table-wrap { overflow-x: visible; }
+#programming-data-grid { min-width: 0; width: 100% !important; }
+#programming-data-grid th,
+#programming-data-grid td { white-space: normal; word-break: break-word; vertical-align: middle; }
+#programming-data-grid .rv-prog-actions { white-space: nowrap; width: 1%; }
+#programmings .dataTables_wrapper { overflow: visible; }
+#programmings .dataTables_paginate { display: none !important; }
+.rv-prog-dates { display: flex; flex-direction: column; gap: 0.1rem; line-height: 1.25; white-space: nowrap; }
+.rv-prog-dates i { width: 12px; font-size: 0.65rem; color: #94a3b8; }
+.rv-prog-report-btns { display: flex; gap: 0.4rem; }
+.rv-prog-report-btns .rv-btn { flex: 1; justify-content: center; white-space: nowrap; }
+.rv-prog-report-btns .rv-btn-pdf {
+    background: #fbeaea;
+    border: 1px solid #f2c4c4;
+    color: #b02a2a;
+}
+.rv-prog-report-btns .rv-btn-pdf:hover {
+    background: #f6d9d9;
+    border-color: #e9adad;
+    opacity: 1;
+}
+.rv-prog-report-btns .rv-btn-excel {
+    background: #e8f5ec;
+    border: 1px solid #b9e0c6;
+    color: #1f7a43;
+}
+.rv-prog-report-btns .rv-btn-excel:hover {
+    background: #d8efdf;
+    border-color: #9fd4b2;
+    opacity: 1;
+}
+@media (max-width: 1200px) {
+    #programming-data-grid { font-size: 0.82rem; }
+    #programming-data-grid .rv-prog-summary-btn { padding: 0.35rem 0.55rem; }
+}
+@media (max-width: 860px) {
+    #programming-data-grid thead { display: none; }
+    #programming-data-grid,
+    #programming-data-grid tbody,
+    #programming-data-grid tr,
+    #programming-data-grid td { display: block; width: 100%; }
+    #programming-data-grid tr {
+        margin-bottom: 0.75rem;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        background: #fff;
+    }
+    #programming-data-grid td {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.35rem 0;
+        border: none;
+        border-bottom: 1px dashed #e2e8f0;
+        text-align: right;
+    }
+    #programming-data-grid td:last-child { border-bottom: none; }
+    #programming-data-grid td[data-label]::before {
+        content: attr(data-label);
+        flex-shrink: 0;
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #64748b;
+        text-align: left;
+    }
+    #programming-data-grid .rv-prog-actions { width: 100%; justify-content: flex-end; }
+    #programming-data-grid .rv-prog-dates { align-items: flex-end; }
+}
 #programmings .dataTables_filter,
 #programmings .dataTables_length,
 #programmings .dataTables_info { display: none !important; }
