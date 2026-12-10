@@ -1727,7 +1727,7 @@ def print_manifest_passengers(request, pk=None):  # Manifiesto de Pasajeros
     for ps in programming_obj.programmingseat_set.filter(status='4'):
         order_obj = Order.objects.filter(programming_seat=ps).last()
         client_obj = order_obj.client
-        client_type_obj = client_obj.clienttype_set.get(document_type_id__in=['01', '04', '07'])
+        client_type_obj = client_obj.clienttype_set.get(document_type_id__in=['1', '4', '7', '01', '04', '07'])
         _birthday = 0
         _short_name = ''
         if order_obj.subsidiary.short_name:

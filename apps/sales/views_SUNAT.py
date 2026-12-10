@@ -7,6 +7,7 @@ from http import HTTPStatus
 from .format_to_dates import utc_to_local
 from .models import *
 import math
+from apps.users.document_types import RUC_DOCUMENT_TYPE_IDS
 from apps.users.models import Department, Province
 from apps.users.subsidiary_serial_helpers import get_serial_record
 from apps.comercial.models import Owner
@@ -27,7 +28,7 @@ def send_bill(order_id):
     details = OrderDetail.objects.filter(order=order_obj)
     client_obj = order_obj.client
     client_first_address = client_obj.clientaddress_set.first()
-    client_document = client_obj.clienttype_set.filter(document_type_id='06').first()
+    client_document = client_obj.clienttype_set.filter(document_type_id__in=RUC_DOCUMENT_TYPE_IDS).first()
     client_department = Department.objects.get(id=client_first_address.district[:2])
     register_date = datetime.now()
     formatdate = register_date.strftime("%Y-%m-%d")
@@ -436,7 +437,7 @@ def send_bill_nubefact(order_id, is_demo=False):  # Factura de encomienda
     details = OrderDetail.objects.filter(order=order_obj)
     client_obj_sender = Client.objects.filter(orderaction__order=order_obj, orderaction__type='R').first()
     client_first_address = client_obj_sender.clientaddress_set.first()
-    client_document = client_obj_sender.clienttype_set.filter(document_type_id='06').first()
+    client_document = client_obj_sender.clienttype_set.filter(document_type_id__in=RUC_DOCUMENT_TYPE_IDS).first()
     register_date = utc_to_local(order_obj.create_at)
     formatdate = register_date.strftime("%d-%m-%Y")
 
@@ -763,7 +764,7 @@ def send_bill_passenger(order_id, is_demo=False):  # Factura boleto de viaje
     client_passenger_obj = Client.objects.filter(orderaction__order=order_obj, orderaction__type='P').first()
     if client_business_obj.clientaddress_set.first():
         client_address = client_business_obj.clientaddress_set.first()
-    client_document = client_business_obj.clienttype_set.filter(document_type_id='06').first()
+    client_document = client_business_obj.clienttype_set.filter(document_type_id__in=RUC_DOCUMENT_TYPE_IDS).first()
     register_date = utc_to_local(order_obj.create_at)
     formatdate = register_date.strftime("%d-%m-%Y")
     date = order_obj.transfer_date.strftime("%d-%m-%Y")

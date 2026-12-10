@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from .format_to_dates import utc_to_local
 from .models import *
+from apps.users.document_types import RUC_DOCUMENT_TYPE_IDS
 from apps.users.user_helpers import get_subsidiary_by_user
 
 GRAPHQL_URL = "https://ng.tuf4ctur4.net.pe/graphql"
@@ -127,7 +128,9 @@ def send_bill_commodity_fact(
     if client_first_address is None:
         return {'success': False, 'message': 'El cliente no tiene una dirección registrada.'}
     client_first_address_address = str(client_first_address).replace('"', "'")
-    client_document = client_obj_sender.clienttype_set.filter(document_type_id='06').first()
+    client_document = client_obj_sender.clienttype_set.filter(
+        document_type_id__in=RUC_DOCUMENT_TYPE_IDS,
+    ).first()
     if client_document is None:
         return {'success': False, 'message': 'El cliente no tiene un RUC válido para la factura.'}
     register_date = utc_to_local(timezone.now() if emission_date else order_obj.create_at)

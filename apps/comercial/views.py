@@ -80,6 +80,7 @@ from apps.users.models import (
     SubsidiarySerial,
     UserSubsidiary,
 )
+from apps.users.document_types import document_type_ids, sunat_document_code, ui_document_code
 from apps.users.subsidiary_serial_helpers import get_serial
 from apps.users.roles import user_is_administrator
 from apps.users.views import CompanyUser, get_subsidiary_by_user
@@ -1114,10 +1115,7 @@ def create_order(request):
                 objects_to_delete = OrderDetail.objects.filter(order=order_obj)
                 objects_to_delete.delete()
                 order_obj.delete()
-                if r.get('errors'):
-                    data = {'error': str(r.get('errors'))}
-                elif r.get('error'):
-                    data = {'error': str(r.get('error'))}
+                data = {'error': _bill_error_message(r)}
                 response = JsonResponse(data)
                 response.status_code = HTTPStatus.INTERNAL_SERVER_ERROR
                 return response
@@ -1141,10 +1139,7 @@ def create_order(request):
                 objects_to_delete = OrderDetail.objects.filter(order=order_obj)
                 objects_to_delete.delete()
                 order_obj.delete()
-                if r.get('errors'):
-                    data = {'error': str(r.get('errors'))}
-                elif r.get('error'):
-                    data = {'error': str(r.get('error'))}
+                data = {'error': _bill_error_message(r)}
                 response = JsonResponse(data)
                 response.status_code = HTTPStatus.INTERNAL_SERVER_ERROR
                 return response
@@ -1223,6 +1218,13 @@ DOCUMENT_TYPE_SUNAT = {
     '07': 'PASAPORTE',
 }
 
+def _bill_error_message(result):
+    """Mensaje legible cuando falla la emisión de boleta/factura."""
+    result = result or {}
+    message = result.get('errors') or result.get('error') or result.get('message')
+    return str(message) if message else 'No se pudo emitir el comprobante electrónico.'
+
+
 GENERIC_BILLING_DOCUMENT = '00000000'
 GENERIC_BILLING_DOCUMENT_TYPE = '01'
 GENERIC_BILLING_NAME = 'CLIENTES VARIOS'
@@ -1230,16 +1232,18 @@ GENERIC_BILLING_NAME = 'CLIENTES VARIOS'
 
 def get_document_type(doc_code):
     """Resuelve el tipo de documento por código SUNAT (ej. 01, 06)."""
-    doc_code = str(doc_code).strip()
+    sunat_code = sunat_document_code(doc_code)
+    ids = document_type_ids(doc_code)
     document_type = (
-        DocumentType.objects.filter(id=doc_code).first()
-        or DocumentType.objects.filter(sunat_code=doc_code).first()
+        DocumentType.objects.filter(id=sunat_code).first()
+        or DocumentType.objects.filter(id__in=ids).first()
+        or DocumentType.objects.filter(sunat_code__in=ids).first()
     )
     if document_type is None:
-        name = DOCUMENT_TYPE_SUNAT.get(doc_code, f'Documento {doc_code}')
+        name = DOCUMENT_TYPE_SUNAT.get(ui_document_code(doc_code), f'Documento {sunat_code}')
         document_type, _ = DocumentType.objects.get_or_create(
-            id=doc_code,
-            defaults={'name': name, 'sunat_code': doc_code},
+            id=sunat_code,
+            defaults={'name': name, 'sunat_code': sunat_code},
         )
     return document_type
 
@@ -1652,7 +1656,7 @@ def _client_party_payload(action):
         client_type = client.clienttype_set.select_related('document_type').first()
         return {
             'names': (client.names or '').upper(),
-            'document_type': client_type.document_type_id if client_type else '',
+            'document_type': ui_document_code(client_type.document_type_id) if client_type else '',
             'document_number': client_type.document_number if client_type else '',
             'phone': client.phone or '',
         }
@@ -1756,7 +1760,7 @@ def _reception_order_values(order_set):
                 (origin_office.name or origin_office.short_name) if origin_office else '—'
             ),
             'recipient_document': client_type.document_number if client_type else '',
-            'recipient_document_type': client_type.document_type_id if client_type else '',
+            'recipient_document_type': ui_document_code(client_type.document_type_id) if client_type else '',
             'recipient_phone': recipient.phone if recipient else '',
             'status_transport_code': encomienda.status_transport,
             'status_transport_label': encomienda.get_status_transport_display(),
@@ -2329,7 +2333,7 @@ def _generic_billing_client_payload():
     address_obj = client.clientaddress_set.first()
     return {
         'names': ((client.names or GENERIC_BILLING_NAME).strip().upper()),
-        'document_type': (
+        'document_type': ui_document_code(
             client_type.document_type_id if client_type else GENERIC_BILLING_DOCUMENT_TYPE
         ) or GENERIC_BILLING_DOCUMENT_TYPE,
         'document_number': (
@@ -2351,7 +2355,9 @@ def _destination_billing_client_payload(recipient):
     address_obj = recipient.clientaddress_set.first() if recipient else None
     return {
         'names': (recipient.names if recipient else '') or '',
-        'document_type': client_type.document_type_id if client_type else GENERIC_BILLING_DOCUMENT_TYPE,
+        'document_type': (
+            ui_document_code(client_type.document_type_id) if client_type else GENERIC_BILLING_DOCUMENT_TYPE
+        ),
         'document_number': document_number,
         'address': (address_obj.address if address_obj else '') or '',
     }, False
@@ -2360,7 +2366,7 @@ def _destination_billing_client_payload(recipient):
 def _resolve_billing_client(*, names, document_type_code, document_number, address=''):
     """Crea o actualiza el cliente de facturación con los datos editados en el modal."""
     names = (names or '').strip().upper()
-    document_type_code = (document_type_code or '').strip()
+    document_type_code = ui_document_code(document_type_code)
     document_number = (document_number or '').strip().upper()
     address = (address or '').strip().upper()
 
@@ -2707,7 +2713,7 @@ def collect_destination_payment(request):
                 address=client_address,
             )
             if document_type == 'F':
-                if client_document_type != '06' or len(client_document_number) != 11:
+                if ui_document_code(client_document_type) != '06' or len(client_document_number) != 11:
                     raise ValueError('Para emitir factura, el cliente debe tener un RUC válido.')
                 if not client_address:
                     raise ValueError('Para emitir factura, indique la dirección del cliente.')
@@ -3668,7 +3674,7 @@ def _client_party_payload(action):
         client_type = client.clienttype_set.select_related('document_type').first()
         return {
             'names': (client.names or '').upper(),
-            'document_type': client_type.document_type_id if client_type else '',
+            'document_type': ui_document_code(client_type.document_type_id) if client_type else '',
             'document_number': client_type.document_number if client_type else '',
             'phone': client.phone or '',
         }
@@ -3772,7 +3778,7 @@ def _reception_order_values(order_set):
                 (origin_office.name or origin_office.short_name) if origin_office else '—'
             ),
             'recipient_document': client_type.document_number if client_type else '',
-            'recipient_document_type': client_type.document_type_id if client_type else '',
+            'recipient_document_type': ui_document_code(client_type.document_type_id) if client_type else '',
             'recipient_phone': recipient.phone if recipient else '',
             'status_transport_code': encomienda.status_transport,
             'status_transport_label': encomienda.get_status_transport_display(),
@@ -4345,7 +4351,7 @@ def _generic_billing_client_payload():
     address_obj = client.clientaddress_set.first()
     return {
         'names': ((client.names or GENERIC_BILLING_NAME).strip().upper()),
-        'document_type': (
+        'document_type': ui_document_code(
             client_type.document_type_id if client_type else GENERIC_BILLING_DOCUMENT_TYPE
         ) or GENERIC_BILLING_DOCUMENT_TYPE,
         'document_number': (
@@ -4367,7 +4373,9 @@ def _destination_billing_client_payload(recipient):
     address_obj = recipient.clientaddress_set.first() if recipient else None
     return {
         'names': (recipient.names if recipient else '') or '',
-        'document_type': client_type.document_type_id if client_type else GENERIC_BILLING_DOCUMENT_TYPE,
+        'document_type': (
+            ui_document_code(client_type.document_type_id) if client_type else GENERIC_BILLING_DOCUMENT_TYPE
+        ),
         'document_number': document_number,
         'address': (address_obj.address if address_obj else '') or '',
     }, False
@@ -4376,7 +4384,7 @@ def _destination_billing_client_payload(recipient):
 def _resolve_billing_client(*, names, document_type_code, document_number, address=''):
     """Crea o actualiza el cliente de facturación con los datos editados en el modal."""
     names = (names or '').strip().upper()
-    document_type_code = (document_type_code or '').strip()
+    document_type_code = ui_document_code(document_type_code)
     document_number = (document_number or '').strip().upper()
     address = (address or '').strip().upper()
 
@@ -4723,7 +4731,7 @@ def collect_destination_payment(request):
                 address=client_address,
             )
             if document_type == 'F':
-                if client_document_type != '06' or len(client_document_number) != 11:
+                if ui_document_code(client_document_type) != '06' or len(client_document_number) != 11:
                     raise ValueError('Para emitir factura, el cliente debe tener un RUC válido.')
                 if not client_address:
                     raise ValueError('Para emitir factura, indique la dirección del cliente.')

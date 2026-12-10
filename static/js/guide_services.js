@@ -1236,7 +1236,7 @@ var GuideServices = (function ($) {
                     handleSaveSuccess(response);
                 },
                 error: function (xhr) {
-                    toastr.error(xhr.responseJSON?.error || 'Error al guardar');
+                    toastr.error(xhr.responseJSON?.error || xhr.responseJSON?.message || 'Error al guardar');
                 },
                 complete: function () {
                     $('#guide-loading').hide();
