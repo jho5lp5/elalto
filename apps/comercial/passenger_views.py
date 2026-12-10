@@ -1,7 +1,7 @@
 """Emisión de pasajes: croquis, asientos y boletos de una programación."""
 import decimal
 import json
-from datetime import date
+from datetime import date, datetime
 from io import BytesIO
 
 from django.contrib.auth.models import User
@@ -10,13 +10,16 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_GET, require_POST
 
-from apps.accounting.cash_utils import get_open_cash_for_subsidiary
+from apps.accounting.cash_utils import cash_is_open_on_date, get_open_cash_for_subsidiary
 from apps.accounting.views import save_cash_flow
 from apps.sales.models import Client, ClientAddress, ClientType, Order
 from apps.users.models import CompanyUser, DocumentType, Subsidiary, SubsidiarySerial
 from apps.users.user_helpers import get_subsidiary_by_user
 
-from .models import PassengerTicket, Programming, ProgrammingSeat, Route, RouteStop, SeatCell, SeatLayout, Truck
+from .models import (
+    Driver, PassengerTicket, Programming, ProgrammingDriverCharge, ProgrammingSeat,
+    Route, RouteStop, SeatCell, SeatLayout, Truck,
+)
 
 PAYMENT_LABELS = {'E': 'Efectivo', 'T': 'Tarjeta', 'Y': 'Yape', 'R': 'Transferencia'}
 PAYMENT_ICONS = {
@@ -303,19 +306,26 @@ def passenger_departures(request):
 @require_GET
 def passenger_board(request, pk):
     programming = get_object_or_404(
-        Programming.objects.select_related('truck', 'truck__seat_layout', 'subsidiary', 'company'),
+        Programming.objects.select_related('truck', 'truck__seat_layout', 'subsidiary', 'company', 'created_by'),
         pk=pk,
     )
+    from apps.users.roles import user_is_administrator
+    creator_name = _person_name(programming.created_by or request.user)
+    can_reopen = user_is_administrator(request.user)
     if programming.service_type != 'V':
         return render(request, 'comercial/passenger_board.html', {
             'programming': programming,
             'layout_missing': True,
             'wrong_service': True,
+            'programming_creator': creator_name,
+            'can_reopen_programming': can_reopen,
         })
     if not programming.truck_id or not programming.truck.seat_layout_id:
         return render(request, 'comercial/passenger_board.html', {
             'programming': programming,
             'layout_missing': True,
+            'programming_creator': creator_name,
+            'can_reopen_programming': can_reopen,
         })
     sync_programming_seats(programming)
     floors, stats = _seat_payload(programming)
@@ -393,6 +403,9 @@ def passenger_board(request, pk):
         'route_stops': route_stops,
         'route_destination_id': route_destination_id,
         'programming_route': programming_route,
+        'programming_creator': creator_name,
+        'can_reopen_programming': can_reopen,
+        **_driver_charge_context(programming),
     })
 
 
@@ -542,7 +555,7 @@ def passenger_sell(request):
                 'programming', 'programming__truck', 'programming__company', 'cell',
             ).get(pk=int(payload.get('seat_id') or 0))
             programming = seat.programming
-            if programming.service_type != 'V' or programming.status == 'C':
+            if programming.service_type != 'V' or programming.status in ('C', 'E'):
                 raise ValueError('La programación no está disponible para vender pasajes.')
             if seat.status == 'V' or seat.tickets.filter(status='E').exists():
                 raise ValueError('El asiento ya fue vendido.')
@@ -693,7 +706,11 @@ def passenger_reserve(request):
     try:
         payload = json.loads(request.body.decode('utf-8') or '{}')
         with transaction.atomic():
-            seat = ProgrammingSeat.objects.select_for_update().get(pk=int(payload.get('seat_id') or 0))
+            seat = ProgrammingSeat.objects.select_for_update().select_related('programming').get(
+                pk=int(payload.get('seat_id') or 0),
+            )
+            if seat.programming.status in ('C', 'E'):
+                raise ValueError('La programación está cerrada.')
             if seat.status != 'L':
                 raise ValueError('Solo se reserva un asiento libre.')
             name = (payload.get('name') or '').strip()
@@ -712,7 +729,11 @@ def passenger_release(request):
     try:
         payload = json.loads(request.body.decode('utf-8') or '{}')
         with transaction.atomic():
-            seat = ProgrammingSeat.objects.select_for_update().get(pk=int(payload.get('seat_id') or 0))
+            seat = ProgrammingSeat.objects.select_for_update().select_related('programming').get(
+                pk=int(payload.get('seat_id') or 0),
+            )
+            if seat.programming.status in ('C', 'E'):
+                raise ValueError('La programación está cerrada.')
             if seat.status != 'R':
                 raise ValueError('El asiento no está reservado.')
             seat.status = 'L'
@@ -731,8 +752,10 @@ def passenger_cancel(request):
         payload = json.loads(request.body.decode('utf-8') or '{}')
         with transaction.atomic():
             ticket = PassengerTicket.objects.select_for_update(of=('self',)).select_related(
-                'seat', 'order', 'subsidiary',
+                'seat', 'order', 'subsidiary', 'programming',
             ).get(pk=int(payload.get('ticket_id') or 0))
+            if ticket.programming.status in ('C', 'E'):
+                raise ValueError('La programación está cerrada.')
             if ticket.status != 'E':
                 raise ValueError('El pasaje ya está anulado.')
             ticket.status = 'A'
@@ -789,31 +812,383 @@ def passenger_ticket_print(request, pk):
     return build_bill_passenger(ticket, request)
 
 
+DRIVER_CHARGE_PRESETS = (
+    ('M', 'Monto de manifiesto', decimal.Decimal('8.00')),
+    ('C', 'Cuota diaria', decimal.Decimal('30.00')),
+    ('G', 'GPS', None),
+)
+DRIVER_CHARGE_LABELS = {code: label for code, label, _default in DRIVER_CHARGE_PRESETS}
+
+
+def _person_name(user):
+    if user is None:
+        return ''
+    from apps.users.models import Worker
+    worker = Worker.objects.filter(user=user).select_related('employee').first()
+    if worker and worker.employee_id:
+        employee_name = (worker.employee.full_name or '').strip()
+        if employee_name:
+            return employee_name
+    full = (user.get_full_name() or '').strip()
+    return full or (user.username or '').strip()
+
+
+def _money_text(value):
+    amount = value if isinstance(value, decimal.Decimal) else decimal.Decimal(str(value or '0'))
+    return f'{amount.quantize(decimal.Decimal("0.01")):.2f}'
+
+
+def _driver_charge_context(programming):
+    saved = {
+        charge.code: charge
+        for charge in programming.driver_charges.exclude(code='')
+    }
+    presets = []
+    for code, label, default in DRIVER_CHARGE_PRESETS:
+        charge = saved.get(code)
+        if charge:
+            amount = charge.amount
+        elif code == 'M' and programming.manifest_amount:
+            amount = programming.manifest_amount
+        elif code == 'C' and programming.daily_quota:
+            amount = programming.daily_quota
+        else:
+            amount = default if default is not None else decimal.Decimal('0.00')
+        payment = charge.payment_method if charge and charge.payment_method in PAYMENT_LABELS else 'E'
+        presets.append({
+            'id': charge.pk if charge else '',
+            'code': code,
+            'concept': label,
+            'amount': _money_text(amount),
+            'payment': payment,
+            'posted': bool(charge and charge.cash_flow_id and charge.amount),
+        })
+    extras = []
+    for charge in programming.driver_charges.filter(code='').order_by('id'):
+        extras.append({
+            'id': charge.pk,
+            'concept': charge.concept,
+            'amount': _money_text(charge.amount),
+            'payment': charge.payment_method if charge.payment_method in PAYMENT_LABELS else 'E',
+            'posted': bool(charge.cash_flow_id and charge.amount),
+        })
+    total = sum(
+        (decimal.Decimal(row['amount']) for row in presets), decimal.Decimal('0.00'),
+    ) + sum((decimal.Decimal(row['amount']) for row in extras), decimal.Decimal('0.00'))
+    return {
+        'driver_charge_presets': presets,
+        'driver_charge_extras': extras,
+        'driver_charge_total': total,
+    }
+
+
+def _charge_cash_locked(charge):
+    flow = charge.cash_flow
+    if not flow or not flow.cash_id or not flow.transaction_date:
+        return False
+    return not cash_is_open_on_date(flow.cash, flow.transaction_date)
+
+
+def _sync_charge_cash(charge, programming, cash, user, payment):
+    description = f'{charge.concept} · viaje {programming.pk}'
+    pilot = (programming.support_pilot or '').strip()
+    if pilot:
+        description = f'{description} · {pilot}'
+    description = description[:100]
+    flow = charge.cash_flow
+    if charge.amount <= 0:
+        if flow:
+            if _charge_cash_locked(charge):
+                raise ValueError(f'La caja ya cerró el movimiento de {charge.concept}.')
+            charge.cash_flow = None
+            charge.save(update_fields=['cash_flow'])
+            flow.delete()
+        return
+    if flow:
+        if _charge_cash_locked(charge):
+            raise ValueError(f'La caja ya cerró el movimiento de {charge.concept}.')
+        flow.total = charge.amount
+        flow.description = description
+        flow.payment_method = payment
+        flow.user = user
+        flow.save(update_fields=['total', 'description', 'payment_method', 'user'])
+        return
+    if cash is None:
+        raise ValueError('No hay una caja abierta en esta sede. Ábrala en Finanzas antes de registrar el gasto.')
+    charge.cash_flow = save_cash_flow(
+        cash_obj=cash,
+        user_obj=user,
+        cash_flow_transact_date=date.today(),
+        cash_flow_description=description,
+        cash_flow_type='E',
+        cash_flow_operation='0',
+        cash_flow_programming=programming,
+        cash_flow_total=charge.amount,
+        document_type_attached='V',
+        payment_method=payment,
+    )
+    charge.save(update_fields=['cash_flow'])
+
+
+def _charge_payment(item):
+    payment = str(item.get('payment_method') or 'E').upper()
+    return payment if payment in PAYMENT_LABELS else 'E'
+
+
+def _parse_driver_charges(payload):
+    items = payload.get('charges')
+    if not isinstance(items, list):
+        raise ValueError('El detalle de gastos no es válido.')
+    presets = {}
+    extras = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        code = str(item.get('code') or '').strip().upper()
+        raw_amount = item.get('amount')
+        amount = decimal.Decimal('0.00') if raw_amount in (None, '') else decimal.Decimal(str(raw_amount))
+        amount = amount.quantize(decimal.Decimal('0.01'))
+        if amount < 0:
+            raise ValueError('Los importes no pueden ser negativos.')
+        payment = _charge_payment(item)
+        if code in DRIVER_CHARGE_LABELS:
+            presets[code] = {'amount': amount, 'payment': payment}
+            continue
+        concept = str(item.get('concept') or '').strip().upper()
+        if amount > 0 and not concept:
+            raise ValueError('Escriba el concepto del gasto adicional.')
+        if not concept or amount <= 0:
+            continue
+        extras.append({
+            'id': int(item['id']) if str(item.get('id') or '').isdigit() else None,
+            'concept': concept[:80],
+            'amount': amount,
+            'payment': payment,
+        })
+    for code, _label, default in DRIVER_CHARGE_PRESETS:
+        presets.setdefault(code, {'amount': default or decimal.Decimal('0.00'), 'payment': 'E'})
+    return presets, extras
+
+
 @require_POST
 def passenger_fees(request, pk):
-    programming = get_object_or_404(Programming, pk=pk)
+    programming = get_object_or_404(
+        Programming.objects.select_related('subsidiary'), pk=pk,
+    )
+    if programming.status in ('C', 'E'):
+        return JsonResponse({'success': False, 'message': 'La programación está cerrada.'}, status=400)
     try:
         payload = json.loads(request.body.decode('utf-8') or '{}')
-        manifest = decimal.Decimal(str(payload.get('manifest_amount') or '0')).quantize(decimal.Decimal('0.01'))
-        quota = decimal.Decimal(str(payload.get('daily_quota') or '0')).quantize(decimal.Decimal('0.01'))
-    except (decimal.InvalidOperation, ValueError, json.JSONDecodeError):
+        presets, extras = _parse_driver_charges(payload)
+    except (decimal.InvalidOperation, TypeError, json.JSONDecodeError):
         return JsonResponse({'success': False, 'message': 'Los montos no son válidos.'}, status=400)
-    if manifest < 0 or quota < 0:
-        return JsonResponse({'success': False, 'message': 'Los montos no pueden ser negativos.'}, status=400)
-    programming.manifest_amount = manifest
-    programming.daily_quota = quota
-    programming.save(update_fields=['manifest_amount', 'daily_quota'])
-    return JsonResponse({'success': True, 'message': 'Montos del viaje actualizados.'})
+    except ValueError as exc:
+        return JsonResponse({'success': False, 'message': str(exc)}, status=400)
+    try:
+        with transaction.atomic():
+            locked = Programming.objects.select_for_update().get(pk=programming.pk)
+            if locked.status in ('C', 'E'):
+                raise ValueError('La programación está cerrada.')
+            current = {
+                charge.code: charge
+                for charge in locked.driver_charges.select_related('cash_flow').exclude(code='')
+            }
+            custom = {
+                charge.pk: charge
+                for charge in locked.driver_charges.select_related('cash_flow').filter(code='')
+            }
+            cash = _open_cash(locked.subsidiary)
+            missing_cash = cash is None and (
+                any(
+                    item['amount'] > 0 and not (current.get(code) and current[code].cash_flow_id)
+                    for code, item in presets.items()
+                ) or any(
+                    item['amount'] > 0 and not (
+                        item['id'] and custom.get(item['id']) and custom[item['id']].cash_flow_id
+                    )
+                    for item in extras
+                )
+            )
+            if missing_cash:
+                raise ValueError(
+                    'No hay una caja abierta en esta sede. Ábrala en Finanzas antes de registrar los gastos.'
+                )
+            for code, item in presets.items():
+                amount = item['amount']
+                payment = item['payment']
+                charge = current.get(code)
+                if charge is None:
+                    if amount <= 0 and code not in ('M', 'C') and payment == 'E':
+                        continue
+                    charge = ProgrammingDriverCharge.objects.create(
+                        programming=locked,
+                        code=code,
+                        concept=DRIVER_CHARGE_LABELS[code],
+                        amount=amount,
+                        payment_method=payment,
+                    )
+                else:
+                    charge.concept = DRIVER_CHARGE_LABELS[code]
+                    charge.amount = amount
+                    charge.payment_method = payment
+                    charge.save(update_fields=['concept', 'amount', 'payment_method'])
+                _sync_charge_cash(charge, locked, cash, request.user, payment)
+            kept = set()
+            for item in extras:
+                payment = item['payment']
+                charge = custom.get(item['id']) if item['id'] else None
+                if charge is None:
+                    charge = ProgrammingDriverCharge.objects.create(
+                        programming=locked,
+                        code='',
+                        concept=item['concept'],
+                        amount=item['amount'],
+                        payment_method=payment,
+                    )
+                else:
+                    charge.concept = item['concept']
+                    charge.amount = item['amount']
+                    charge.payment_method = payment
+                    charge.save(update_fields=['concept', 'amount', 'payment_method'])
+                _sync_charge_cash(charge, locked, cash, request.user, payment)
+                kept.add(charge.pk)
+            for charge_id, charge in custom.items():
+                if charge_id in kept:
+                    continue
+                if _charge_cash_locked(charge):
+                    raise ValueError(f'La caja ya cerró el movimiento de {charge.concept}.')
+                flow = charge.cash_flow
+                charge.delete()
+                if flow:
+                    flow.delete()
+            for charge in locked.driver_charges.select_related('cash_flow').filter(code__in=['P', 'S']):
+                if _charge_cash_locked(charge):
+                    raise ValueError(f'La caja ya cerró el movimiento de {charge.concept}.')
+                flow = charge.cash_flow
+                charge.delete()
+                if flow:
+                    flow.delete()
+            locked.manifest_amount = presets['M']['amount']
+            locked.daily_quota = presets['C']['amount']
+            locked.save(update_fields=['manifest_amount', 'daily_quota'])
+    except ValueError as exc:
+        return JsonResponse({'success': False, 'message': str(exc)}, status=400)
+    total = sum((item['amount'] for item in presets.values()), decimal.Decimal('0.00')) + sum(
+        (item['amount'] for item in extras), decimal.Decimal('0.00'),
+    )
+    return JsonResponse({
+        'success': True,
+        'message': 'Gastos registrados en caja.',
+        'total': _money_text(total),
+    })
+
+
+@require_POST
+def passenger_exit_time(request, pk):
+    programming = get_object_or_404(Programming, pk=pk)
+    if programming.status in ('C', 'E'):
+        return JsonResponse({'success': False, 'message': 'La programación está cerrada.'}, status=400)
+    try:
+        payload = json.loads(request.body.decode('utf-8') or '{}')
+    except json.JSONDecodeError:
+        return JsonResponse({'success': False, 'message': 'La hora no es válida.'}, status=400)
+    raw = str(payload.get('exit_time') or '').strip()
+    manual = str(payload.get('manual') or '').strip() in ('1', 'true', 'True')
+    if not raw:
+        programming.truck_exit = None
+        programming.exit_time_manual = False
+        programming.save(update_fields=['truck_exit', 'exit_time_manual'])
+        return JsonResponse({
+            'success': True, 'message': 'Hora de salida quitada.', 'exit_time': '', 'manual': False,
+        })
+    try:
+        parsed = datetime.strptime(raw, '%H:%M').time()
+    except ValueError:
+        return JsonResponse({'success': False, 'message': 'Ingrese una hora válida.'}, status=400)
+    from django.utils import timezone
+
+    base = programming.departure_date or timezone.localdate()
+    moment = datetime.combine(base, parsed)
+    if timezone.is_naive(moment):
+        moment = timezone.make_aware(moment, timezone.get_current_timezone())
+    if not manual and programming.exit_time_manual:
+        current = ''
+        if programming.truck_exit:
+            shown = programming.truck_exit
+            if timezone.is_aware(shown):
+                shown = timezone.localtime(shown)
+            current = shown.strftime('%H:%M')
+        return JsonResponse({
+            'success': True,
+            'message': 'La hora editada se mantiene.',
+            'exit_time': current,
+            'manual': True,
+        })
+    programming.truck_exit = moment
+    programming.exit_time_manual = manual
+    programming.save(update_fields=['truck_exit', 'exit_time_manual'])
+    return JsonResponse({
+        'success': True,
+        'message': 'Hora de salida actualizada.' if manual else 'Hora en curso.',
+        'exit_time': parsed.strftime('%H:%M'),
+        'manual': manual,
+    })
+
+
+@require_POST
+def passenger_close(request, pk):
+    programming = get_object_or_404(Programming, pk=pk)
+    if programming.status == 'C':
+        return JsonResponse({'success': False, 'message': 'La programación está cancelada.'}, status=400)
+    programming.status = 'E'
+    programming.save(update_fields=['status'])
+    return JsonResponse({'success': True, 'message': 'Programación cerrada.', 'status': 'E'})
+
+
+@require_POST
+def passenger_reopen(request, pk):
+    from apps.users.roles import user_is_administrator
+    if not user_is_administrator(request.user):
+        return JsonResponse(
+            {'success': False, 'message': 'Solo un administrador puede reabrir la programación.'},
+            status=403,
+        )
+    programming = get_object_or_404(Programming, pk=pk)
+    if programming.status != 'E':
+        return JsonResponse({'success': False, 'message': 'La programación no está cerrada.'}, status=400)
+    programming.status = 'P'
+    programming.save(update_fields=['status'])
+    return JsonResponse({'success': True, 'message': 'Programación reabierta.', 'status': 'P'})
+
+
+MANIFEST_RESOLUTION = 'RESOLUCIÓN SUB-GERENCIAL 0663-2015 GRA-GRTC SGTT'
+DEFAULT_ROUTE_SHEET_SERIAL = 'H001'
+DEFAULT_RETENTION_SERIAL = '001'
+
+
+def _active_drivers_by_name():
+    return {driver.full_name.upper(): driver for driver in Driver.objects.filter(is_active=True)}
+
+
+def _driver_license(drivers, name):
+    driver = drivers.get((name or '').strip().upper())
+    license_number = (driver.license_number or '').strip() if driver else ''
+    if not license_number or license_number.upper() == 'PENDIENTE':
+        return '-'
+    return license_number
 
 
 @require_GET
 def passenger_manifest_pdf(request, pk):
     programming = get_object_or_404(
-        Programming.objects.select_related('truck', 'subsidiary', 'company'),
+        Programming.objects.select_related(
+            'truck__truck_model__truck_brand', 'truck__seat_layout', 'subsidiary', 'company',
+            'route__origin', 'route__destination',
+        ),
         pk=pk,
     )
     tickets = list(programming.tickets.filter(status='E').select_related(
-        'seat__cell', 'origin',
+        'seat__cell', 'origin', 'order__client',
     ).order_by('seat__cell__floor', 'seat__cell__row', 'seat__cell__col'))
     company = programming.company
     response = HttpResponse(_manifest_pdf_bytes(programming, tickets, company), content_type='application/pdf')
@@ -825,239 +1200,698 @@ def _manifest_pdf_bytes(programming, tickets, company):
     import os
     from xml.sax.saxutils import escape
 
+    from django.utils import timezone
     from reportlab.lib import colors
     from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import mm
-    from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from reportlab.platypus import HRFlowable, Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
     from elalto import settings
 
-    navy = colors.HexColor('#24506e')
-    ink = colors.HexColor('#1c2833')
-    muted = colors.HexColor('#5c6b78')
-    line = colors.HexColor('#d5dee6')
-    zebra = colors.HexColor('#f4f7fb')
-    cream = colors.HexColor('#f7f4ef')
+    black = colors.black
     white = colors.white
+    zero = decimal.Decimal('0.00')
 
-    def style(name, font='Helvetica', size=8, leading=10, align=TA_LEFT, color=ink):
+    def style(name, size=8, align=TA_LEFT, color=black, leading=None):
         return ParagraphStyle(
-            name, fontName=font, fontSize=size, leading=leading,
+            name, fontName='Helvetica-Bold', fontSize=size, leading=leading or size + 1.8,
             alignment=align, textColor=color, spaceBefore=0, spaceAfter=0,
         )
 
-    label_style = style('MfLabel', 'Helvetica', 7, 9, TA_LEFT, muted)
-    value_style = style('MfValue', 'Helvetica-Bold', 9, 11, TA_LEFT, ink)
-    head_style = style('MfHead', 'Helvetica-Bold', 7.5, 9, TA_CENTER, white)
-    cell_style = style('MfCell', 'Helvetica', 8, 10, TA_LEFT, ink)
-    cell_center = style('MfCellCenter', 'Helvetica-Bold', 8, 10, TA_CENTER, ink)
-    cell_right = style('MfCellRight', 'Helvetica', 8, 10, TA_RIGHT, ink)
-    title_style = style('MfTitle', 'Helvetica-Bold', 12, 14, TA_RIGHT, navy)
-    company_style = style('MfCompany', 'Helvetica-Bold', 11, 13, TA_LEFT, navy)
-    small_style = style('MfSmall', 'Helvetica', 8, 10, TA_LEFT, muted)
-
-    def paragraph(text, paragraph_style):
-        return Paragraph(escape(str(text or '—')), paragraph_style)
+    def text(value, paragraph_style):
+        value = str(value).strip() if value not in (None, '') else ''
+        return Paragraph(escape((value or '-').upper()), paragraph_style)
 
     def money(value):
         amount = value if isinstance(value, decimal.Decimal) else decimal.Decimal(str(value or '0'))
         return f'S/ {amount:.2f}'
 
-    business = company.business_name if company else 'El Alto'
-    plate = programming.truck.license_plate if programming.truck_id else 'Sin unidad'
-    when = programming.departure_date.strftime('%d/%m/%Y') if programming.departure_date else '—'
-    hour = programming.get_exit_time_display() or '—'
-    subsidiary = programming.subsidiary.name if programming.subsidiary_id else '—'
-    pilot = (programming.support_pilot or '').strip() or '—'
-    if (programming.support_copilot or '').strip():
-        pilot = f'{pilot} / {programming.support_copilot.strip()}'
+    def amount_label(value):
+        return str(int(value)) if value == value.to_integral_value() else f'{value:.2f}'
 
-    routes = []
-    sold = decimal.Decimal('0.00')
-    for ticket in tickets:
-        sold += ticket.price or decimal.Decimal('0.00')
-        label = f'{ticket.origin.name} - {ticket.destination_name or "—"}'
-        if label not in routes:
-            routes.append(label)
+    company_style = style('MfCompany', 10.5)
+    info_style = style('MfInfo', 7, leading=8.2)
+    box_title_style = style('MfBoxTitle', 7.5, TA_CENTER, white)
+    box_ruc_style = style('MfBoxRuc', 8, TA_CENTER)
+    box_number_style = style('MfBoxNumber', 13, TA_CENTER, leading=15)
+    section_style = style('MfSection', 7)
+    label_style = style('MfLabel', 5.5, leading=6.5)
+    value_style = style('MfValue', 8.5, leading=10)
+    chip_label_style = style('MfChipLabel', 6.5)
+    chip_value_style = style('MfChipValue', 9, TA_RIGHT)
+    head_style = style('MfHead', 7, color=white)
+    head_center = style('MfHeadCenter', 7, TA_CENTER, white)
+    head_right = style('MfHeadRight', 7, TA_RIGHT, white)
+    head_small = style('MfHeadSmall', 5.5, TA_CENTER, white)
+    cell_style = style('MfCell', 8)
+    cell_center = style('MfCellCenter', 8, TA_CENTER)
+    cell_right = style('MfCellRight', 8, TA_RIGHT)
+    cell_small = style('MfCellSmall', 6.5)
+    cell_index = style('MfCellIndex', 7)
+    total_style = style('MfTotal', 10, leading=12)
+    note_style = style('MfNote', 7)
+    sign_style = style('MfSign', 7)
+    sign_right = style('MfSignRight', 7, TA_RIGHT)
 
-    usable = A4[0] - 28 * mm
+    business = (company.business_name if company else '') or 'El Alto'
+    route = programming.route if programming.route_id else None
+    truck = programming.truck if programming.truck_id else None
+
+    origin = route.origin.name if route else (programming.subsidiary.name if programming.subsidiary_id else '')
+    destination = route.destination.name if route else ''
+    if not destination and tickets:
+        destination = tickets[-1].destination_name
+    route_name = route.display_name() if route else f'{origin} - {destination}'.strip(' -')
+    route_label = f'{route_name} · Nº {programming.pk}' if route_name else f'Nº {programming.pk}'
+
+    unit_label = 'Sin unidad'
+    if truck:
+        brand = ''
+        if truck.truck_model_id and truck.truck_model.truck_brand_id:
+            brand = truck.truck_model.truck_brand.name or ''
+        unit_label = f'{truck.license_plate} · {brand}' if brand else truck.license_plate
+
+    scheduled = programming.departure_date.strftime('%d/%m/%Y') if programming.departure_date else '-'
+    if programming.get_exit_time_display():
+        scheduled = f'{scheduled} {programming.get_exit_time_display()}'
+
+    drivers = _active_drivers_by_name()
+
+    def crew_member(role, name):
+        name = (name or '').strip()
+        if not name:
+            return ''
+        return f'{role}: {name} (LIC. {_driver_license(drivers, name)})'
+
+    crew = ' · '.join(filter(None, [
+        crew_member('Conductor', programming.support_pilot),
+        crew_member('Copiloto', programming.support_copilot),
+    ])) or '-'
+
+    capacity = 0
+    if truck:
+        if truck.seat_layout_id:
+            capacity = truck.seat_layout.seat_count
+        if not capacity and (truck.nro_passengers or '').isdigit():
+            capacity = int(truck.nro_passengers)
+    passengers_count = len(tickets)
+    occupancy = f'{passengers_count} pasajero(s)'
+    if capacity:
+        occupancy = f'{occupancy} · {round(passengers_count * 100 / capacity)} %'
+    free_seats = str(max(capacity - passengers_count, 0)) if capacity else '-'
+    issued = timezone.localtime().strftime('%d/%m/%Y %H:%M')
+
+    fares = sum((ticket.price or zero for ticket in tickets), zero)
+    cargo_orders = list(Order.objects.filter(
+        programming=programming, type_order='E', status__in=['S', 'T', 'C'],
+    ).prefetch_related('orderdetail_set'))
+    freight = sum((order.total or zero for order in cargo_orders), zero)
+    cargo_weight = sum(
+        (detail.weight or zero for order in cargo_orders for detail in order.orderdetail_set.all()),
+        zero,
+    )
+
+    margin = 10 * mm
+    usable = A4[0] - 2 * margin - 12
+
     logo = None
     logo_path = os.path.join(str(settings.BASE_DIR), 'static', 'assets', 'elalto_logo.png')
     if os.path.exists(logo_path):
-        logo = Image(logo_path, width=22 * mm, height=22 * mm, kind='proportional')
+        logo = Image(logo_path, width=30 * mm, height=13 * mm, kind='proportional')
         logo.hAlign = 'LEFT'
 
-    company_bits = [Paragraph(escape(business), company_style)]
-    if company and company.ruc:
-        company_bits.append(Paragraph(escape(f'RUC {company.ruc}'), small_style))
+    company_bits = []
+    if logo:
+        company_bits += [logo, Spacer(1, 2 * mm)]
+    company_bits.append(text(business, company_style))
     if company and company.address:
-        company_bits.append(Paragraph(escape(company.address), small_style))
-    title_bits = [
-        Paragraph('MANIFIESTO DE PASAJEROS', title_style),
-        Paragraph(escape(f'{len(tickets)} pasajero{"s" if len(tickets) != 1 else ""}'), style(
-            'MfCount', 'Helvetica', 8, 10, TA_RIGHT, muted,
-        )),
-    ]
-    identity = Table(
-        [[logo or '', company_bits, title_bits]],
-        colWidths=[26 * mm, 100 * mm, usable - 126 * mm],
+        company_bits.append(text(company.address, info_style))
+    phone = (company.phone if company else '') or (
+        programming.subsidiary.phone if programming.subsidiary_id else ''
     )
-    identity.setStyle(TableStyle([
-        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('LEFTPADDING', (0, 0), (-1, -1), 0),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 2),
-        ('TOPPADDING', (0, 0), (-1, -1), 0),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
-        ('ALIGN', (2, 0), (2, 0), 'RIGHT'),
-    ]))
+    if phone:
+        company_bits.append(text(f'Tel. {phone}', info_style))
+    company_bits.append(text(MANIFEST_RESOLUTION, style('MfResolution', 6.5)))
 
-    route_text = '  ·  '.join(routes) if routes else 'Sin pasajes emitidos'
-    trip_facts = [
-        ('FECHA', when),
-        ('HORA', hour),
-        ('PLACA', plate),
-        ('PASAJEROS', str(len(tickets))),
-    ]
-    people_facts = [
-        ('CONDUCTOR', pilot),
-        ('SEDE', subsidiary),
-        ('RUTA', route_text),
-    ]
-
-    def fact_cell(caption, value):
-        return [Paragraph(caption, label_style), Paragraph(escape(value), value_style)]
-
-    fact_table = Table(
+    serial = (programming.serial or '').strip()
+    correlative = (programming.correlative or '').strip()
+    number = f'{serial}-{correlative.zfill(6)}' if serial and correlative else f'Nº {programming.pk}'
+    box_width = 64 * mm
+    number_box = Table(
         [
-            [fact_cell(*item) for item in trip_facts],
-            [fact_cell(*item) for item in people_facts] + [''],
+            [Paragraph('MANIFIESTO DE PASAJEROS', box_title_style)],
+            [text(f'RUC {company.ruc}' if company and company.ruc else '', box_ruc_style)],
+            [text(number, box_number_style)],
         ],
-        colWidths=[usable * 0.22, usable * 0.18, usable * 0.24, usable * 0.36],
+        colWidths=[box_width],
     )
-    fact_table.setStyle(TableStyle([
-        ('SPAN', (2, 1), (3, 1)),
-        ('BACKGROUND', (0, 0), (-1, -1), cream),
-        ('BOX', (0, 0), (-1, -1), 0.4, line),
-        ('INNERGRID', (0, 0), (-1, -1), 0.3, line),
+    number_box.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), black),
+        ('BOX', (0, 0), (-1, -1), 0.8, black),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, 0), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 4),
+        ('TOPPADDING', (0, 1), (-1, -1), 2),
+        ('BOTTOMPADDING', (0, 1), (-1, -1), 2),
+        ('BOTTOMPADDING', (0, -1), (-1, -1), 4),
+    ]))
+    header = Table([[company_bits, number_box]], colWidths=[usable - box_width, box_width])
+    header.setStyle(TableStyle([
         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-        ('LEFTPADDING', (0, 0), (-1, -1), 6),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 5),
-        ('TOPPADDING', (0, 0), (-1, -1), 5),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0),
+        ('RIGHTPADDING', (0, 0), (0, 0), 8),
+        ('RIGHTPADDING', (1, 0), (1, 0), 0),
+        ('TOPPADDING', (0, 0), (-1, -1), 0),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
     ]))
 
-    headers = ['Nro', 'Asiento', 'Pasajero', 'Documento', 'Origen', 'Destino', 'Boleto', 'Importe']
-    head = [Paragraph(item, head_style) for item in headers]
-    body = [head]
-    for index, ticket in enumerate(tickets, start=1):
-        seat = ticket.seat.cell.label if ticket.seat_id and ticket.seat.cell_id else '—'
-        document = f'{ticket.document_type} {ticket.document_number}'.strip() or '—'
-        body.append([
-            Paragraph(str(index), cell_center),
-            Paragraph(escape(seat), cell_center),
-            paragraph(ticket.passenger_name, cell_style),
-            paragraph(document, cell_style),
-            paragraph(ticket.origin.name if ticket.origin_id else '—', cell_style),
-            paragraph(ticket.destination_name, cell_style),
-            paragraph(ticket.code(), cell_style),
-            Paragraph(money(ticket.price), cell_right),
-        ])
-    if len(body) == 1:
-        body.append([Paragraph('No hay pasajes emitidos en este viaje.', cell_style)] + [''] * 7)
+    def fact(caption, value):
+        return [Paragraph(caption, label_style), text(value, value_style)]
 
-    fixed = [10 * mm, 14 * mm, 26 * mm, 22 * mm, 24 * mm, 24 * mm, 18 * mm]
-    widths = [fixed[0], fixed[1], usable - sum(fixed), *fixed[2:]]
-    passengers = Table(body, colWidths=widths, repeatRows=1)
-    table_style = [
-        ('BACKGROUND', (0, 0), (-1, 0), navy),
-        ('TEXTCOLOR', (0, 0), (-1, 0), white),
-        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-        ('ALIGN', (0, 0), (1, -1), 'CENTER'),
-        ('ALIGN', (-1, 1), (-1, -1), 'RIGHT'),
-        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('GRID', (0, 0), (-1, -1), 0.3, line),
-        ('LEFTPADDING', (0, 0), (-1, -1), 4),
+    trip = Table(
+        [
+            [Paragraph('DATOS DEL VIAJE', section_style), '', '', ''],
+            [fact('RUTA', route_label), '', fact('ORIGEN', origin), fact('DESTINO', destination)],
+            [fact('UNIDAD', unit_label), '', fact('SALIDA PROGRAMADA', scheduled), fact('SALIDA EFECTIVA', 'Sin registrar')],
+            [fact('TRIPULACIÓN', crew), '', '', fact('CAPACIDAD', f'{capacity} plazas' if capacity else '-')],
+            [fact('OCUPACIÓN', occupancy), fact('LIBRES', free_seats), fact('EMITIDO', issued), ''],
+        ],
+        colWidths=[usable / 4] * 4,
+    )
+    trip.setStyle(TableStyle([
+        ('SPAN', (0, 0), (-1, 0)),
+        ('SPAN', (0, 1), (1, 1)),
+        ('SPAN', (0, 2), (1, 2)),
+        ('SPAN', (0, 3), (2, 3)),
+        ('BOX', (0, 0), (-1, -1), 0.6, black),
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 7),
         ('RIGHTPADDING', (0, 0), (-1, -1), 4),
+        ('TOPPADDING', (0, 0), (-1, -1), 2),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
         ('TOPPADDING', (0, 0), (-1, 0), 5),
-        ('BOTTOMPADDING', (0, 0), (-1, 0), 5),
-        ('TOPPADDING', (0, 1), (-1, -1), 4),
-        ('BOTTOMPADDING', (0, 1), (-1, -1), 4),
-    ]
-    if len(tickets) == 0:
-        table_style.append(('SPAN', (0, 1), (-1, 1)))
-    for row in range(1, len(body)):
-        if row % 2 == 0:
-            table_style.append(('BACKGROUND', (0, row), (-1, row), zebra))
-    passengers.setStyle(TableStyle(table_style))
-
-    manifest = programming.manifest_amount or decimal.Decimal('0.00')
-    quota = programming.daily_quota or decimal.Decimal('0.00')
-    charge = manifest + quota
-    summary_label = style('MfSumLabel', 'Helvetica', 8, 11, TA_LEFT, ink)
-    summary_value = style('MfSumValue', 'Helvetica', 8, 11, TA_RIGHT, ink)
-    summary_label_strong = style('MfSumLabelStrong', 'Helvetica-Bold', 9, 12, TA_LEFT, white)
-    summary_value_strong = style('MfSumValueStrong', 'Helvetica-Bold', 9, 12, TA_RIGHT, white)
-    summary_rows = [
-        [Paragraph('Pasajes cobrados', summary_label), Paragraph(money(sold), summary_value)],
-        [Paragraph('Monto de manifiesto', summary_label), Paragraph(money(manifest), summary_value)],
-        [Paragraph('Cuota diaria', summary_label), Paragraph(money(quota), summary_value)],
-        [Paragraph('Cobro del viaje', summary_label_strong), Paragraph(money(charge), summary_value_strong)],
-    ]
-    summary = Table(summary_rows, colWidths=[48 * mm, 28 * mm])
-    summary.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, -2), cream),
-        ('BACKGROUND', (0, -1), (-1, -1), navy),
-        ('BOX', (0, 0), (-1, -1), 0.4, line),
-        ('LINEBELOW', (0, 0), (-1, -2), 0.3, line),
-        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('LEFTPADDING', (0, 0), (-1, -1), 6),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 6),
-        ('TOPPADDING', (0, 0), (-1, -1), 4),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 6),
+        ('BOTTOMPADDING', (0, -1), (-1, -1), 7),
     ]))
-    summary_wrap = Table([['', summary]], colWidths=[usable - 76 * mm, 76 * mm])
-    summary_wrap.setStyle(TableStyle([
-        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-        ('ALIGN', (1, 0), (1, 0), 'RIGHT'),
+
+    gap = 4 * mm
+    chip_width = (usable - 3 * gap) / 4
+
+    def chip(caption, value):
+        box = Table(
+            [[Paragraph(caption, chip_label_style), text(value, chip_value_style)]],
+            colWidths=[chip_width * 0.45, chip_width * 0.55],
+        )
+        box.setStyle(TableStyle([
+            ('BOX', (0, 0), (-1, -1), 0.6, black),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 6),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 6),
+            ('TOPPADDING', (0, 0), (-1, -1), 5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+        ]))
+        return box
+
+    chips = Table(
+        [[
+            chip('PASAJEROS', str(passengers_count)), '',
+            chip('TARIFAS', money(fares)), '',
+            chip('CARGA', f'{len(cargo_orders)} · {amount_label(cargo_weight)} kg'), '',
+            chip('FLETES', money(freight)),
+        ]],
+        colWidths=[chip_width, gap, chip_width, gap, chip_width, gap, chip_width],
+    )
+    chips.setStyle(TableStyle([
         ('LEFTPADDING', (0, 0), (-1, -1), 0),
         ('RIGHTPADDING', (0, 0), (-1, -1), 0),
         ('TOPPADDING', (0, 0), (-1, -1), 0),
         ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
     ]))
 
+    def age_of(ticket):
+        client = ticket.order.client if ticket.order_id else None
+        born = client.birthday if client else None
+        if not born:
+            return '-'
+        today = date.today()
+        return str(today.year - born.year - ((today.month, today.day) < (born.month, born.day)))
+
+    def short_place(name):
+        name = (name or '').strip()
+        return f'{name[:5]}.' if len(name) > 6 else name
+
+    body = [[
+        Paragraph('N°', head_style),
+        Paragraph('PASAJERO', head_style),
+        Paragraph('DOCUMENTO', head_style),
+        Paragraph('EDAD', head_small),
+        Paragraph('AS.', head_center),
+        Paragraph('RECIBO', head_style),
+        Paragraph('DESTINO', head_style),
+        Paragraph('ESTADO', head_style),
+        Paragraph('IMPORTE', head_right),
+    ]]
+    for index, ticket in enumerate(tickets, start=1):
+        seat = ticket.seat.cell.label if ticket.seat_id and ticket.seat.cell_id else '-'
+        body.append([
+            Paragraph(str(index), cell_index),
+            text(ticket.passenger_name, cell_style),
+            text(ticket.document_number, cell_style),
+            text(age_of(ticket), cell_center),
+            text(seat, cell_center),
+            text(ticket.code(), cell_style),
+            text(short_place(ticket.destination_name), cell_style),
+            text(ticket.get_status_display(), cell_small),
+            Paragraph(money(ticket.price), cell_right),
+        ])
+    if len(body) == 1:
+        body.append([text('No hay pasajes emitidos en este viaje.', cell_style)] + [''] * 8)
+
+    shares = [0.034, 0.355, 0.105, 0.048, 0.044, 0.115, 0.09, 0.096]
+    widths = [usable * share for share in shares]
+    widths.append(usable - sum(widths))
+    passengers = Table(body, colWidths=widths, repeatRows=1)
+    table_style = [
+        ('BACKGROUND', (0, 0), (-1, 0), black),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 3),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 3),
+        ('TOPPADDING', (0, 0), (-1, 0), 5),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 6),
+        ('TOPPADDING', (0, 1), (-1, -1), 2),
+        ('BOTTOMPADDING', (0, 1), (-1, -1), 3),
+        ('TOPPADDING', (0, 1), (-1, 1), 5),
+    ]
+    if not tickets:
+        table_style.append(('SPAN', (0, 1), (-1, 1)))
+    passengers.setStyle(TableStyle(table_style))
+
+    gross = fares + freight
+    signature_width = 70 * mm
+    signatures = Table(
+        [
+            ['', '', ''],
+            [Paragraph('CONDUCTOR', sign_style), '', Paragraph('RESPONSABLE DE OPERACIONES', sign_right)],
+        ],
+        colWidths=[signature_width, usable - 2 * signature_width, signature_width],
+        rowHeights=[16 * mm, None],
+    )
+    signatures.setStyle(TableStyle([
+        ('LINEBELOW', (0, 0), (0, 0), 0.6, black),
+        ('LINEBELOW', (2, 0), (2, 0), 0.6, black),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+        ('TOPPADDING', (0, 1), (-1, 1), 4),
+    ]))
+
     story = [
-        identity,
-        Spacer(1, 3 * mm),
-        fact_table,
+        header,
+        Spacer(1, 5 * mm),
+        trip,
+        Spacer(1, 5 * mm),
+        chips,
         Spacer(1, 4 * mm),
         passengers,
-        Spacer(1, 5 * mm),
-        summary_wrap,
+        Spacer(1, 8 * mm),
+        HRFlowable(width='100%', thickness=0.6, color=black, spaceAfter=2 * mm),
+        text(
+            f'Recaudación bruta: {money(gross)} (tarifas {money(fares)} + fletes {money(freight)})',
+            total_style,
+        ),
+        Spacer(1, 1 * mm),
+        text(
+            'No descuenta peajes, viáticos ni combustible: el resultado del viaje está en la liquidación.',
+            note_style,
+        ),
+        signatures,
     ]
 
     buffer = BytesIO()
+    footer_text = f'{business} · MANIFIESTO'.upper()
 
     def footer(pdf, doc):
         pdf.saveState()
-        pdf.setStrokeColor(line)
-        pdf.setLineWidth(0.4)
-        pdf.line(14 * mm, 11 * mm, A4[0] - 14 * mm, 11 * mm)
-        pdf.setFillColor(muted)
-        pdf.setFont('Helvetica', 8)
-        pdf.drawString(14 * mm, 6.5 * mm, business[:80])
-        pdf.drawRightString(A4[0] - 14 * mm, 6.5 * mm, f'Página {doc.page}')
+        pdf.setFillColor(black)
+        pdf.setFont('Helvetica-Bold', 7)
+        pdf.drawCentredString(A4[0] / 2, 9 * mm, footer_text[:110])
+        if doc.page > 1:
+            pdf.drawRightString(A4[0] - margin - 6, 9 * mm, f'PÁG. {doc.page}')
         pdf.restoreState()
 
     document = SimpleDocTemplate(
         buffer,
         pagesize=A4,
-        leftMargin=14 * mm,
-        rightMargin=14 * mm,
-        topMargin=12 * mm,
+        leftMargin=margin,
+        rightMargin=margin,
+        topMargin=margin,
         bottomMargin=16 * mm,
         title='Manifiesto de pasajeros',
+    )
+    document.build(story, onFirstPage=footer, onLaterPages=footer)
+    return buffer.getvalue()
+
+
+def _assign_route_sheet_number(programming):
+    """Reserva serie y correlativo de hoja de ruta la primera vez que se imprime el viaje."""
+    if programming.route_sheet_number() or not programming.subsidiary_id or not programming.company_id:
+        return
+    with transaction.atomic():
+        locked = Programming.objects.select_for_update().get(pk=programming.pk)
+        if not locked.route_sheet_number():
+            record = SubsidiarySerial.objects.select_for_update().filter(
+                subsidiary_id=locked.subsidiary_id, company_id=locked.company_id,
+                service_type='H', document_type='T',
+            ).first()
+            if record is None:
+                record = SubsidiarySerial.objects.create(
+                    subsidiary_id=locked.subsidiary_id,
+                    company_id=locked.company_id,
+                    service_type='H',
+                    document_type='T',
+                    serial=DEFAULT_ROUTE_SHEET_SERIAL,
+                    correlative=0,
+                    active=True,
+                )
+                record = SubsidiarySerial.objects.select_for_update().get(pk=record.pk)
+            record.correlative = (record.correlative or 0) + 1
+            if not (record.serial or '').strip():
+                record.serial = DEFAULT_ROUTE_SHEET_SERIAL
+            record.save(update_fields=['correlative', 'serial'])
+            locked.route_sheet_serial = record.serial
+            locked.route_sheet_correlative = str(record.correlative).zfill(6)
+            locked.save(update_fields=['route_sheet_serial', 'route_sheet_correlative'])
+    programming.route_sheet_serial = locked.route_sheet_serial
+    programming.route_sheet_correlative = locked.route_sheet_correlative
+
+
+def _assign_retention_number(programming):
+    """Reserva serie y correlativo de retenciones la primera vez que se imprime."""
+    if programming.retention_number() or not programming.subsidiary_id or not programming.company_id:
+        return
+    with transaction.atomic():
+        locked = Programming.objects.select_for_update().get(pk=programming.pk)
+        if not locked.retention_number():
+            record = SubsidiarySerial.objects.select_for_update().filter(
+                subsidiary_id=locked.subsidiary_id, company_id=locked.company_id,
+                service_type='R', document_type='T',
+            ).first()
+            if record is None:
+                record = SubsidiarySerial.objects.create(
+                    subsidiary_id=locked.subsidiary_id,
+                    company_id=locked.company_id,
+                    service_type='R',
+                    document_type='T',
+                    serial=DEFAULT_RETENTION_SERIAL,
+                    correlative=0,
+                    active=True,
+                )
+                record = SubsidiarySerial.objects.select_for_update().get(pk=record.pk)
+            record.correlative = (record.correlative or 0) + 1
+            if not (record.serial or '').strip():
+                record.serial = DEFAULT_RETENTION_SERIAL
+            record.save(update_fields=['correlative', 'serial'])
+            locked.retention_serial = record.serial
+            locked.retention_correlative = str(record.correlative).zfill(6)
+            locked.save(update_fields=['retention_serial', 'retention_correlative'])
+    programming.retention_serial = locked.retention_serial
+    programming.retention_correlative = locked.retention_correlative
+
+
+@require_GET
+def passenger_retention_pdf(request, pk):
+    programming = get_object_or_404(
+        Programming.objects.select_related('truck', 'subsidiary', 'company', 'created_by'),
+        pk=pk,
+    )
+    if programming.created_by_id is None:
+        programming.created_by = request.user
+        programming.save(update_fields=['created_by'])
+    _assign_retention_number(programming)
+    charges = list(programming.driver_charges.exclude(code__in=['P', 'S']).order_by('id'))
+    from .pdf_service_guides import build_retention_ticket
+    response = HttpResponse(
+        build_retention_ticket(programming, charges),
+        content_type='application/pdf',
+    )
+    response['Content-Disposition'] = f'inline; filename="retenciones-{pk}.pdf"'
+    return response
+
+
+@require_GET
+def passenger_route_sheet_pdf(request, pk):
+    programming = get_object_or_404(
+        Programming.objects.select_related(
+            'truck__truck_model__truck_brand', 'subsidiary', 'company', 'route__origin', 'route__destination',
+        ),
+        pk=pk,
+    )
+    _assign_route_sheet_number(programming)
+    tickets = list(programming.tickets.filter(status='E'))
+    response = HttpResponse(_route_sheet_pdf_bytes(programming, tickets), content_type='application/pdf')
+    response['Content-Disposition'] = f'inline; filename="hoja-ruta-{pk}.pdf"'
+    return response
+
+
+def _route_sheet_pdf_bytes(programming, tickets):
+    import os
+    from xml.sax.saxutils import escape
+
+    from django.utils import timezone
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_CENTER, TA_LEFT
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import HRFlowable, Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+    from elalto import settings
+
+    black = colors.black
+
+    def style(name, size=8, align=TA_LEFT, leading=None):
+        return ParagraphStyle(
+            name, fontName='Helvetica-Bold', fontSize=size, leading=leading or size + 1.8,
+            alignment=align, textColor=black, spaceBefore=0, spaceAfter=0,
+        )
+
+    def upper(value):
+        return escape(str(value or '').strip().upper())
+
+    company_style = style('RsCompany', 13, TA_CENTER, 15)
+    company_info = style('RsCompanyInfo', 7, TA_CENTER, 8.5)
+    title_style = style('RsTitle', 18, TA_CENTER, 21)
+    number_style = style('RsNumber', 12, TA_CENTER, 14)
+    field_style = style('RsField', 8, leading=10)
+    head_style = style('RsHead', 7, TA_CENTER, 8.5)
+    cell_center = style('RsCellCenter', 8, TA_CENTER)
+    cell_style = style('RsCell', 7.5)
+    legal_style = style('RsLegal', 7, leading=8.5)
+
+    company = programming.company if programming.company_id else None
+    route = programming.route if programming.route_id else None
+    truck = programming.truck if programming.truck_id else None
+    business = (company.business_name if company else '') or 'El Alto'
+
+    margin = 10 * mm
+    usable = A4[0] - 2 * margin - 12
+
+    def field(caption, value):
+        return Paragraph(f'{caption}:&nbsp;&nbsp;{upper(value)}', field_style)
+
+    def blank_field(caption, width):
+        label_width = len(caption) * 4.9 + 10
+        line = Table([[Paragraph(f'{caption}:', field_style), '']], colWidths=[label_width, width - label_width])
+        line.setStyle(TableStyle([
+            ('LINEBELOW', (1, 0), (1, 0), 0.6, black),
+            ('VALIGN', (0, 0), (-1, -1), 'BOTTOM'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 0),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+            ('TOPPADDING', (0, 0), (-1, -1), 0),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 1),
+        ]))
+        return line
+
+    logo = None
+    logo_path = os.path.join(str(settings.BASE_DIR), 'static', 'assets', 'elalto_logo.png')
+    if os.path.exists(logo_path):
+        logo = Image(logo_path, width=30 * mm, height=16 * mm, kind='proportional')
+
+    company_bits = [Paragraph(upper(business), company_style)]
+    if company and company.address:
+        company_bits.append(Paragraph(upper(company.address), company_info))
+    contact = []
+    if company and company.ruc:
+        contact.append(f'RUC {company.ruc}')
+    phone = (company.phone if company else '') or (programming.subsidiary.phone if programming.subsidiary_id else '')
+    if phone:
+        contact.append(f'TEL. {phone}')
+    if contact:
+        company_bits.append(Paragraph(upper(' · '.join(contact)), company_info))
+    company_bits.append(Paragraph(upper(MANIFEST_RESOLUTION), company_info))
+
+    logo_width = 34 * mm
+    header = Table([[logo or '', company_bits]], colWidths=[logo_width, usable - logo_width])
+    header.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+        ('TOPPADDING', (0, 0), (-1, -1), 0),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+    ]))
+
+    origin = route.origin.name if route else (programming.subsidiary.name if programming.subsidiary_id else '')
+    destination = route.destination.name if route else ''
+    brand = ''
+    if truck and truck.truck_model_id and truck.truck_model.truck_brand_id:
+        brand = truck.truck_model.truck_brand.name or ''
+    exit_time = programming.get_exit_time_display()
+
+    col_widths = [usable * 0.485, usable * 0.265, usable * 0.25]
+    rows, spans = [], []
+
+    def add_row(cells):
+        """cells: lista de (flowable, columnas que ocupa)."""
+        row, col = [], 0
+        for flowable, size in cells:
+            row.append(flowable)
+            row.extend([''] * (size - 1))
+            if size > 1:
+                spans.append(('SPAN', (col, len(rows)), (col + size - 1, len(rows))))
+            col += size
+        row.extend([''] * (3 - col))
+        rows.append(row)
+
+    first = []
+    if truck:
+        first.append((field('PLACA DE VEHÍCULO N°', truck.license_plate), 1))
+    if brand:
+        first.append((field('MARCA', brand), 1))
+    if programming.departure_date:
+        first.append((field('FECHA', programming.departure_date.strftime('%d/%m/%Y')), 3 - len(first)))
+    if first:
+        add_row(first)
+
+    places = []
+    if origin:
+        places.append((field('ORIGEN', origin), 1))
+    if destination:
+        places.append((field('DESTINO', destination), 2))
+    if places:
+        add_row(places)
+
+    times = []
+    if exit_time:
+        times.append((field('HORA DE SALIDA', f'{exit_time} (PROGRAMADA)'), 1))
+    times.append((blank_field('HORA FIN DE RECORRIDO', col_widths[1] + col_widths[2]), 2))
+    add_row(times)
+
+    drivers = _active_drivers_by_name()
+    crew = [name.strip() for name in (programming.support_pilot, programming.support_copilot) if (name or '').strip()]
+    for index, name in enumerate(crew, start=1):
+        add_row([
+            (field(f'CONDUCTOR({index:02d})', name), 2),
+            (field('LIC. N°', _driver_license(drivers, name)), 1),
+        ])
+
+    add_row([(field('CANTIDAD DE USUARIOS TRANSPORTADOS', len(tickets)), 3)])
+
+    facts = Table(rows, colWidths=col_widths)
+    facts.setStyle(TableStyle([
+        *spans,
+        ('VALIGN', (0, 0), (-1, -1), 'BOTTOM'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 4),
+        ('TOPPADDING', (0, 0), (-1, -1), 3),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+    ]))
+
+    driver_rows = [[
+        Paragraph('N°', head_style),
+        Paragraph('NOMBRE Y APELLIDO DEL CONDUCTOR', head_style),
+        Paragraph('HORA<br/>INICIO', head_style),
+        Paragraph('HORA<br/>TÉRMINO', head_style),
+        Paragraph('FIRMA', head_style),
+    ]]
+    for index in range(max(3, len(crew))):
+        name = crew[index] if index < len(crew) else ''
+        driver_rows.append([Paragraph(str(index + 1), cell_center), Paragraph(upper(name), cell_center), '', '', ''])
+    driver_shares = [0.05, 0.485, 0.13, 0.13]
+    driver_widths = [usable * share for share in driver_shares]
+    driver_widths.append(usable - sum(driver_widths))
+    drivers_table = Table(
+        driver_rows, colWidths=driver_widths,
+        rowHeights=[22] + [18] * (len(driver_rows) - 1),
+    )
+    drivers_table.setStyle(TableStyle([
+        ('BOX', (0, 0), (-1, -1), 0.6, black),
+        ('INNERGRID', (0, 0), (-1, -1), 0.6, black),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+    ]))
+
+    incident_rows = [[Paragraph('INCIDENCIAS DURANTE EL VIAJE', cell_style), '']]
+    incident_rows += [[Paragraph(f'{index:02d}', cell_style), ''] for index in range(1, 6)]
+    incidents = Table(
+        incident_rows, colWidths=[usable * 0.05, usable * 0.95],
+        rowHeights=[18] + [16] * 5,
+    )
+    incidents.setStyle(TableStyle([
+        ('SPAN', (0, 0), (-1, 0)),
+        ('BOX', (0, 0), (-1, -1), 0.6, black),
+        ('INNERGRID', (0, 0), (-1, -1), 0.6, black),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 6),
+    ]))
+
+    issued = timezone.localtime().strftime('%d/%m/%Y %H:%M')
+    trip_line = f'EMITIDA EL {issued} · VIAJE {programming.pk}'
+    route_name = route.display_name() if route else ''
+    if route_name:
+        trip_line = f'{trip_line} · RUTA: {route_name}'
+
+    story = [
+        header,
+        HRFlowable(width='100%', thickness=0.8, color=black, spaceBefore=1 * mm, spaceAfter=1.5 * mm),
+        Paragraph('HOJA DE RUTA', title_style),
+        HRFlowable(width='100%', thickness=0.6, color=black, spaceBefore=1.5 * mm, spaceAfter=1.5 * mm),
+    ]
+    if programming.route_sheet_number():
+        story.append(Paragraph(upper(programming.route_sheet_number()), number_style))
+    story += [
+        Spacer(1, 5 * mm),
+        facts,
+        Spacer(1, 6 * mm),
+        drivers_table,
+        Spacer(1, 6 * mm),
+        incidents,
+        Spacer(1, 3 * mm),
+        Paragraph(
+            'LA PRESENTE HOJA DE RUTA SE ELABORA A MÉRITO DEL ART. 81.1 Y ART. 81.3 DEL D.S. 017-2009 MTC.<br/>'
+            'REGLAMENTO NACIONAL DE ADMINISTRACIÓN DE TRANSPORTES Y SUS MODIFICATORIAS.<br/>'
+            f'{upper(trip_line)}',
+            legal_style,
+        ),
+    ]
+
+    buffer = BytesIO()
+    footer_text = f'{business} · HOJA DE RUTA'.upper()
+
+    def footer(pdf, doc):
+        pdf.saveState()
+        pdf.setFillColor(black)
+        pdf.setFont('Helvetica-Bold', 7)
+        pdf.drawCentredString(A4[0] / 2, 9 * mm, footer_text[:110])
+        pdf.restoreState()
+
+    document = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        leftMargin=margin,
+        rightMargin=margin,
+        topMargin=12 * mm,
+        bottomMargin=16 * mm,
+        title='Hoja de ruta',
     )
     document.build(story, onFirstPage=footer, onLaterPages=footer)
     return buffer.getvalue()

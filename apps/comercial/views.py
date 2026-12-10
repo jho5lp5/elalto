@@ -11,7 +11,7 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
 from django.db.models import Prefetch, Q, Sum
 from django.http import HttpResponseForbidden, JsonResponse
-from django.shortcuts import render, redirect
+from django.shortcuts import get_object_or_404, render, redirect
 from django.template import loader
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
@@ -335,18 +335,23 @@ class ProgrammingList(View):
             'formatdate': formatdate,
             'subsidiary_origin': subsidiary_obj,
             'subsidiary_set': Subsidiary.objects.filter(is_enabled=True),
-            'programmings': get_programmings(
-                need_rendering=False,
-                subsidiary_obj=subsidiary_obj,
-                company_obj=company_obj,
-                show_edit=False, show_plan=False, show_lp=False
-            ),
+            'programmings': None,
             'show_edit': True,
             'show_plan': False,
             'show_lp': False,
             'serial': serial_manifest,
             'correlative': correlative_manifest,
         }
+        rows, stats, grand = _decorate_programmings(get_programmings(
+            need_rendering=False,
+            subsidiary_obj=subsidiary_obj,
+            company_obj=company_obj,
+            show_edit=False, show_plan=False, show_lp=False,
+        ).filter(service_type='V'))
+        context['programmings'] = rows
+        context['user_stats'] = stats
+        context['grand_total'] = grand
+        context['programming_users'] = _programming_user_choices(subsidiary_obj)
         return context
 
     def get(self, request, *args, **kwargs):
@@ -448,6 +453,7 @@ def new_programming(request):
             'support_copilot': copilot_name or None,
             'truck_exit': _parse_truck_exit(departure_date, truck_exit_time),
             'observation': observation,
+            'created_by': user_obj,
         }
         programming_obj = Programming.objects.create(**data_programming)
 
@@ -649,6 +655,105 @@ def update_programming(request):
     return JsonResponse({'error': True, 'message': 'Error de peticion.'})
 
 
+def _employee_names(user_ids):
+    from apps.users.models import Worker
+    names = {}
+    if not user_ids:
+        return names
+    workers = Worker.objects.filter(user_id__in=user_ids).select_related('employee')
+    for worker in workers:
+        label = (worker.employee.full_name or '').strip()
+        if label and worker.user_id not in names:
+            names[worker.user_id] = label
+    return names
+
+
+def _user_label(user, employee_names=None):
+    if user is None:
+        return 'Sin usuario'
+    if employee_names and user.pk in employee_names:
+        return employee_names[user.pk]
+    if employee_names is None:
+        found = _employee_names([user.pk]).get(user.pk)
+        if found:
+            return found
+    full = (user.get_full_name() or '').strip()
+    return full or user.username or 'Sin usuario'
+
+
+def _money(value):
+    amount = value if isinstance(value, decimal.Decimal) else decimal.Decimal(str(value or '0'))
+    return amount.quantize(decimal.Decimal('0.01'))
+
+
+def _programming_user_choices(subsidiary_obj):
+    ids = set()
+    if subsidiary_obj is not None:
+        ids.update(UserSubsidiary.objects.filter(
+            subsidiary=subsidiary_obj, user__is_active=True,
+        ).values_list('user_id', flat=True))
+        ids.update(Programming.objects.filter(
+            subsidiary=subsidiary_obj, created_by__isnull=False,
+        ).values_list('created_by_id', flat=True))
+    users = list(User.objects.filter(pk__in=ids).order_by('first_name', 'last_name', 'username'))
+    employee_names = _employee_names([user.pk for user in users])
+    return [{'id': user.pk, 'name': _user_label(user, employee_names)} for user in users]
+
+
+def _decorate_programmings(programmings):
+    from .models import PassengerTicket, ProgrammingDriverCharge
+
+    rows = list(programmings.select_related('truck', 'subsidiary', 'created_by'))
+    ids = [row.pk for row in rows]
+    ticket_totals = {}
+    retention_totals = {}
+    if ids:
+        ticket_totals = {
+            item['programming_id']: item['total'] or decimal.Decimal('0')
+            for item in PassengerTicket.objects.filter(programming_id__in=ids, status='E')
+            .values('programming_id').annotate(total=Sum('price'))
+        }
+        retention_totals = {
+            item['programming_id']: item['total'] or decimal.Decimal('0')
+            for item in ProgrammingDriverCharge.objects.filter(
+                programming_id__in=ids, amount__gt=0,
+            ).exclude(code__in=['P', 'S']).values('programming_id').annotate(total=Sum('amount'))
+        }
+    employee_names = _employee_names([row.created_by_id for row in rows if row.created_by_id])
+    grouped = {}
+    for row in rows:
+        tickets = _money(ticket_totals.get(row.pk))
+        retentions = _money(retention_totals.get(row.pk))
+        row.ticket_total = tickets
+        row.retention_total = retentions
+        row.balance = tickets + retentions
+        row.creator_name = _user_label(row.created_by, employee_names) if row.created_by_id else 'Sin usuario'
+        key = row.created_by_id or 0
+        bucket = grouped.setdefault(key, {
+            'name': row.creator_name,
+            'count': 0,
+            'balance': decimal.Decimal('0.00'),
+        })
+        bucket['count'] += 1
+        bucket['balance'] += row.balance
+    stats = sorted(grouped.values(), key=lambda item: item['name'])
+    grand = sum((row.balance for row in rows), decimal.Decimal('0.00'))
+    return rows, stats, grand
+
+
+def _programming_grid_html(programmings, show_edit=False, show_plan=False, show_lp=False):
+    rows, stats, grand = _decorate_programmings(programmings)
+    tpl = loader.get_template('comercial/programming_list.html')
+    return tpl.render({
+        'programmings': rows,
+        'user_stats': stats,
+        'grand_total': grand,
+        'show_edit': show_edit,
+        'show_plan': show_plan,
+        'show_lp': show_lp,
+    })
+
+
 def get_programmings(need_rendering, subsidiary_obj=None, company_obj=None, show_edit=False, show_plan=False,
                      show_lp=False):
     my_date = datetime.now()
@@ -665,9 +770,7 @@ def get_programmings(need_rendering, subsidiary_obj=None, company_obj=None, show
             status__in=['P', 'R']
         ).order_by('departure_date')
     if need_rendering:
-        tpl = loader.get_template('comercial/programming_list.html')
-        context = ({'programmings': programmings, 'show_edit': show_edit, 'show_plan': show_plan, 'show_lp': show_lp, })
-        return tpl.render(context)
+        return _programming_grid_html(programmings, show_edit, show_plan, show_lp)
     return programmings
 
 
@@ -1439,6 +1542,7 @@ def get_programming_query_list(request):
         end_date = str(request.POST.get('end-date'))
         service_type = request.POST.get('service_type', '')
         status_filter = request.POST.get('status', '')
+        user_filter = str(request.POST.get('user') or '').strip()
 
         programming_set = Programming.objects.filter(subsidiary__id=id_subsidiary)
         if start_date == end_date:
@@ -1449,29 +1553,46 @@ def get_programming_query_list(request):
             programming_set = programming_set.filter(service_type=service_type)
         if status_filter:
             programming_set = programming_set.filter(status=status_filter)
+        if user_filter.isdigit():
+            programming_set = programming_set.filter(created_by_id=int(user_filter))
         programming_set = programming_set.order_by('-departure_date', 'id')
 
         if not programming_set.exists():
             return JsonResponse({'error': 'No hay programaciones en el rango seleccionado.'},
                                 status=HTTPStatus.INTERNAL_SERVER_ERROR)
 
-        user_id = request.user.id
-        user_obj = User.objects.get(id=user_id)
-        subsidiary_obj = get_subsidiary_by_user(user_obj)
-
-        tpl = loader.get_template('comercial/programming_list.html')
-        context = {
-            'programmings': programming_set,
-            'show_edit': True,
-            'show_plan': False,
-            'show_lp': False,
-            'subsidiary_obj': subsidiary_obj,
-        }
-
         return JsonResponse({
-            'grid': tpl.render(context, request),
+            'grid': _programming_grid_html(programming_set, show_edit=True),
             'message': f'{programming_set.count()} programación(es) encontrada(s).',
         }, status=HTTPStatus.OK)
+
+
+def programming_trip_summary(request, pk):
+    programming = get_object_or_404(
+        Programming.objects.select_related('truck', 'subsidiary', 'created_by'),
+        pk=pk,
+    )
+    tickets = list(
+        programming.tickets.filter(status='E').select_related('seat__cell', 'origin').order_by('id')
+    )
+    charges = [
+        charge for charge in programming.driver_charges.exclude(code__in=['P', 'S']).order_by('id')
+        if (charge.amount or 0) > 0
+    ]
+    pay_labels = {'E': 'Efectivo', 'T': 'Tarjeta', 'Y': 'Yape', 'R': 'Transferencia'}
+    for charge in charges:
+        charge.pay_label = pay_labels.get(charge.payment_method or 'E', 'Efectivo')
+    ticket_total = sum((_money(ticket.price) for ticket in tickets), decimal.Decimal('0.00'))
+    retention_total = sum((_money(charge.amount) for charge in charges), decimal.Decimal('0.00'))
+    return render(request, 'comercial/programming_trip_summary.html', {
+        'programming': programming,
+        'tickets': tickets,
+        'charges': charges,
+        'ticket_total': ticket_total,
+        'retention_total': retention_total,
+        'balance': ticket_total + retention_total,
+        'creator_name': _user_label(programming.created_by),
+    })
 
 
 def _general_commodity_report_context(request, subsidiary_obj, start_date, end_date, service_type, user_selected, way_to_pay, destiny):

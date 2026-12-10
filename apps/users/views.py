@@ -354,6 +354,8 @@ def save_subsidiary(request):
                 ('V', 'F'): data.get('serial_passenger_factura') or '',
                 ('A', 'G'): data.get('serial_cargo_manifest') or '',
                 ('P', 'T'): data.get('serial_manifiesto') or '',
+                ('H', 'T'): data.get('serial_route_sheet') or '',
+                ('R', 'T'): data.get('serial_retention') or '',
             },
         )
         return JsonResponse({'success': True, 'message': 'Sede registrada correctamente.'})
@@ -414,6 +416,8 @@ def save_subsidiary_edit(request, subsidiary_id: int, company_id: int):
         ('V', 'F'): _val('serial_passenger_factura'),
         ('A', 'G'): _val('serial_cargo_manifest'),
         ('P', 'T'): _val('serial_manifiesto'),
+        ('H', 'T'): _val('serial_route_sheet'),
+        ('R', 'T'): _val('serial_retention'),
     }
     too_long = [
         label for label, value in (
@@ -425,6 +429,8 @@ def save_subsidiary_edit(request, subsidiary_id: int, company_id: int):
             ('Serie facturas de pasaje', serial_fields[('V', 'F')]),
             ('Serie manifiesto de carga', serial_fields[('A', 'G')]),
             ('Serie programación', serial_fields[('P', 'T')]),
+            ('Serie hoja de ruta', serial_fields[('H', 'T')]),
+            ('Serie retenciones', serial_fields[('R', 'T')]),
         )
         if len(value) > 10
     ]
@@ -500,6 +506,8 @@ def create_subsidiary(request):
                     ('V', 'F'): data.get('serial_passenger_factura') or '',
                     ('A', 'G'): data.get('serial_cargo_manifest') or '',
                     ('P', 'T'): data.get('serial_manifiesto') or '',
+                    ('H', 'T'): data.get('serial_route_sheet') or '',
+                    ('R', 'T'): data.get('serial_retention') or '',
                 },
             )
             return redirect('users:subsidiary_list')

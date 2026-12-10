@@ -529,6 +529,48 @@
     gap: 0.5rem;
     font-size: 1.35rem;
 }
+.rv-pass-hero.rv-pass-hero-has-user {
+    display: grid;
+    grid-template-columns: minmax(8.5rem, 15rem) minmax(0, 1fr);
+    align-items: center;
+    justify-content: stretch;
+}
+.rv-pass-hero .rv-pass-creator {
+    position: static;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+    max-width: none;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1.25;
+    color: #fff;
+}
+.rv-pass-hero .rv-pass-creator span {
+    flex: 0 0 auto;
+    margin-right: 0.35rem;
+    letter-spacing: 0.04em;
+    color: rgba(255, 255, 255, 0.78);
+}
+.rv-pass-hero-has-user .rv-guide-hero-text--center {
+    grid-column: 2;
+    grid-row: 1;
+    width: auto;
+    padding-left: 0;
+    padding-right: 0.5rem;
+}
+.rv-pass-hero-has-user .rv-guide-hero-actions {
+    grid-column: 1 / -1;
+    grid-row: 2;
+}
 .rv-pass-hero h1 i { opacity: 0.85; font-size: 1.1rem; }
 .rv-pass-hero-sub {
     display: flex;
@@ -568,16 +610,66 @@
     color: var(--rv-primary) !important;
     border-color: #fff !important;
 }
-@media (min-width: 1200px) {
-    .rv-pass-hero .rv-guide-hero-text--center { width: 100%; }
-    .rv-pass-hero .rv-guide-hero-actions {
-        position: absolute;
-        right: 1.25rem;
-        top: 50%;
-        transform: translateY(-50%);
+#ea-close-programming,
+#ea-summary-programming,
+#ea-reopen-programming {
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+}
+#ea-close-programming.is-locked {
+    background: rgba(255, 255, 255, 0.16) !important;
+    color: #fff !important;
+    border-color: rgba(255, 255, 255, 0.4) !important;
+    cursor: pointer;
+}
+.rv-pass.is-closed #ea-sale-form,
+.rv-pass.is-closed .ea-seat,
+.rv-pass.is-closed .ea-cancel,
+.rv-pass.is-closed #ea-expenses input,
+.rv-pass.is-closed #ea-expenses select,
+.rv-pass.is-closed #ea-add-charge,
+.rv-pass.is-closed #ea-save-fees,
+.rv-pass.is-closed .rv-pass-expense-remove,
+.rv-pass.is-closed #ea-exit-time,
+.rv-pass.is-closed #ea-save-exit {
+    pointer-events: none;
+}
+.rv-pass.is-closed #ea-sale-form,
+.rv-pass.is-closed .rv-pass-bus,
+.rv-pass.is-closed #ea-expenses input,
+.rv-pass.is-closed #ea-expenses select,
+.rv-pass.is-closed #ea-add-charge,
+.rv-pass.is-closed #ea-save-fees,
+.rv-pass.is-closed .ea-cancel,
+.rv-pass.is-closed #ea-exit-time,
+.rv-pass.is-closed #ea-save-exit {
+    opacity: 0.62;
+}
+@media (min-width: 1100px) {
+    .rv-pass-hero.rv-pass-hero-has-user {
+        grid-template-columns: minmax(9rem, 14rem) minmax(0, 1fr) auto;
+    }
+    .rv-pass-hero-has-user .rv-guide-hero-actions {
+        grid-column: 3;
+        grid-row: 1;
         width: auto;
         justify-content: flex-end;
     }
+}
+@media (max-width: 640px) {
+    .rv-pass-hero.rv-pass-hero-has-user {
+        grid-template-columns: 1fr;
+    }
+    .rv-pass-hero-has-user .rv-pass-creator,
+    .rv-pass-hero-has-user .rv-guide-hero-text--center,
+    .rv-pass-hero-has-user .rv-guide-hero-actions {
+        grid-column: 1;
+        width: 100%;
+    }
+    .rv-pass-hero-has-user .rv-pass-creator { grid-row: 1; }
+    .rv-pass-hero-has-user .rv-guide-hero-text--center { grid-row: 2; padding-right: 0; }
+    .rv-pass-hero-has-user .rv-guide-hero-actions { grid-row: 3; }
 }
 /* La salida solo lleva el filtro de fecha: cabe a la derecha desde tablet */
 @media (min-width: 992px) {
@@ -1003,38 +1095,151 @@
     color: var(--rv-primary);
     overflow-wrap: anywhere;
 }
-.rv-pass-charges {
-    display: grid;
-    grid-template-columns: minmax(150px, 1.15fr) minmax(120px, 0.85fr) minmax(120px, 0.85fr) auto;
-    gap: 0.7rem;
-    align-items: end;
-    margin-top: 0.85rem;
-    padding: 0.8rem 0.85rem;
-    border-radius: 12px;
-    background: linear-gradient(180deg, #fbf8f2 0%, #f6f1e6 100%);
-    border: 1px solid #eadfce;
+.rv-pass-expenses { padding: 0.75rem 0.9rem 0.85rem; }
+.rv-pass-expenses-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.55rem;
 }
-.rv-pass-charges-copy { align-self: center; min-width: 0; }
-.rv-pass-charges-copy strong {
-    display: block;
+.rv-pass-expenses-head h2 {
+    margin: 0;
     font-family: 'Outfit', sans-serif;
     font-size: 0.92rem;
-    color: #0d3b66;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--rv-primary);
 }
-.rv-pass-charges-copy span {
-    display: block;
-    margin-top: 0.12rem;
-    font-size: 0.74rem;
-    color: #8a7348;
+.rv-pass-expenses-head h2 i { margin-right: 0.4rem; font-size: 0.82rem; }
+.rv-pass-expenses-head p {
+    margin: 0.1rem 0 0;
+    color: var(--rv-text-muted);
+    font-size: 0.72rem;
 }
-.rv-pass-charges .rv-form-group { margin: 0; min-width: 0; }
-.rv-pass-charges-save {
-    height: var(--rv-control-h);
-    min-height: var(--rv-control-h);
-    padding-left: 0.9rem;
-    padding-right: 0.9rem;
+.rv-pass-expenses-head > strong {
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.05rem;
+    color: var(--rv-primary);
     white-space: nowrap;
 }
+.rv-pass-expense-headrow,
+.rv-pass-expense-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) 7.2rem 8.6rem 2rem;
+    gap: 0.45rem;
+    align-items: center;
+}
+.rv-pass-expense-headrow {
+    padding: 0 0.15rem 0.3rem;
+    color: var(--rv-text-muted);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+.rv-pass-expense-row {
+    padding: 0.28rem 0;
+    border-top: 1px solid #f1f5f9;
+}
+.rv-pass-expense-row .rv-form-control,
+.rv-pass-expense-amount {
+    height: 32px;
+    min-height: 32px;
+    font-size: 0.82rem;
+}
+.rv-pass-expense-concept,
+.rv-pass-expense-row > [data-concept] {
+    text-transform: uppercase;
+}
+.rv-pass-expense-concept {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--rv-primary);
+}
+.rv-pass-expense-concept span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.rv-pass-expense-concept i { color: #15803d; font-size: 0.72rem; }
+.rv-pass-expense-amount {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin: 0;
+    padding: 0 0.45rem;
+    border: 1px solid var(--rv-border, #d7e0ea);
+    border-radius: 8px;
+    background: #fff;
+}
+.rv-pass-expense-amount span {
+    color: var(--rv-text-muted);
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+.rv-pass-expense-amount .rv-form-control {
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: right;
+    box-shadow: none;
+}
+.rv-pass-expense-slot { display: block; }
+.rv-pass-expense-remove {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid #e6edf3;
+    border-radius: 8px;
+    background: #fff;
+    color: #64748b;
+    cursor: pointer;
+}
+.rv-pass-expense-remove:hover { color: #b91c1c; border-color: #fecaca; }
+.rv-pass-expenses-foot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.4rem;
+    margin-top: 0.55rem;
+}
+.rv-pass-expenses-foot .rv-btn {
+    width: auto;
+    height: 30px;
+    min-height: 30px;
+    margin: 0;
+    padding: 0 0.65rem;
+    border-radius: 8px;
+    font-size: 0.75rem;
+    line-height: 1;
+    box-shadow: none;
+    transform: none;
+}
+.rv-pass-expenses-foot #ea-add-charge {
+    background: #f4f7fb;
+    border: 1px solid #d7e2ec;
+    color: #1e4d73;
+}
+.rv-pass-expenses-foot #ea-save-fees {
+    background: #1e4d73;
+    color: #fff;
+}
+.rv-pass-expenses-foot .rv-pass-expense-print {
+    background: #e7f0f8;
+    border: 1px solid #d5e3f0;
+    color: #1e4d73;
+    text-decoration: none;
+}
+.rv-pass-expenses-foot #ea-save-fees:hover,
+.rv-pass-expenses-foot #ea-add-charge:hover { transform: none; }
 .rv-pass-liq-board {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
@@ -1093,9 +1298,112 @@
 
 /* Bloque Programación en el aside */
 .rv-pass-programming-card { padding: 0.85rem 1rem; }
+.rv-pass-programming-head { justify-content: flex-start; gap: 0.55rem; }
 .rv-pass-programming-card .rv-pass-journey-banner {
-    grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 0.8fr));
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.55fr) minmax(4.2rem, 0.55fr) minmax(0, 0.9fr);
+    align-items: center;
     margin-bottom: 0;
+}
+@media (max-width: 1100px) {
+    .rv-pass-programming-card .rv-pass-journey-banner {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+@media (max-width: 720px) {
+    .rv-pass-programming-card .rv-pass-journey-banner {
+        grid-template-columns: 1fr;
+    }
+}
+.rv-pass-journey-banner > div { min-width: 0; }
+.rv-pass-programming-card .rv-pass-journey-banner strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.rv-pass-exit {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.28rem 0.45rem;
+    min-width: 0;
+    margin-top: 0.12rem;
+}
+.rv-pass-journey-banner .rv-pass-exit-clock {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.28rem;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    font-size: inherit;
+    font-weight: 500;
+    letter-spacing: normal;
+    text-transform: none;
+    color: inherit;
+}
+.rv-pass-journey-banner .rv-pass-exit-live {
+    display: inline-flex;
+    align-items: center;
+}
+.rv-pass-exit strong {
+    display: inline;
+    margin: 0;
+    font-size: 0.82rem;
+    white-space: nowrap;
+}
+.rv-pass-exit input[type="time"] {
+    width: 6.4rem;
+    max-width: 100%;
+    height: 22px;
+    margin: 0;
+    padding: 0 0.2rem;
+    border: 1px solid #d5e3f0;
+    border-radius: 6px;
+    background: #fff;
+    color: #1e4d73;
+    font-size: 0.72rem;
+}
+.rv-pass-exit-live {
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #047857;
+    white-space: nowrap;
+}
+.rv-pass-exit-live::before {
+    content: '';
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-right: 0.28rem;
+    border-radius: 50%;
+    background: #16a34a;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
+}
+.rv-pass-exit button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: #e7f0f8;
+    color: #1e4d73;
+    cursor: pointer;
+}
+.rv-pass-exit button:hover { background: #d7e6f3; }
+.rv-pass-sale .rv-doc-search-btn {
+    background: #e7f0f8;
+    border: 1px solid #d5e3f0;
+    color: #1e4d73;
+}
+.rv-pass-sale .rv-doc-search-btn:hover {
+    background: #d7e6f3;
+    color: #1e4d73;
 }
 .rv-pass-sale .rv-pass-stats { gap: 0.3rem; }
 .rv-pass-sale .rv-pass-chip {
@@ -1148,14 +1456,6 @@
 .rv-pass-sale .rv-guide-card-full {
     margin: 1rem auto 0;
     max-width: 1600px;
-}
-
-/* Cobro del viaje como sección independiente en el form */
-.rv-pass-charges-card { padding: 0.85rem 1rem; }
-.rv-pass-charges-card .rv-pass-charges {
-    grid-template-columns: minmax(130px, 1fr) minmax(110px, 0.8fr) minmax(110px, 0.8fr) auto;
-    margin-top: 0.65rem;
-    padding: 0.7rem 0.75rem;
 }
 
 /* Tabla de pasajes emitidos — rediseño */
@@ -1242,7 +1542,7 @@
 .rv-pass-issued-pax {
     font-weight: 600;
     color: #1e293b;
-    max-width: 200px;
+    max-width: 150px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1281,6 +1581,22 @@
     border-radius: 8px;
     font-size: 0.78rem;
     font-weight: 600;
+}
+.rv-pass-issued-pay {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #1e4d73;
+    white-space: nowrap;
+}
+.rv-pass-issued-print {
+    background: #e7f0f8;
+    border: 1px solid #d5e3f0;
+    color: #1e4d73;
+}
+.rv-pass-issued-print:hover {
+    background: #d7e6f3;
+    color: #1e4d73;
+    transform: none;
 }
 .rv-pass-issued-cancel {
     background: #fff5f5;
@@ -1324,6 +1640,11 @@
 }
 @media (max-width: 900px) {
     .rv-pass-trip-info { grid-template-columns: 1fr; }
+    .rv-pass-expense-headrow,
+    .rv-pass-expense-row {
+        grid-template-columns: minmax(0, 1.3fr) 6.4rem minmax(6.2rem, 8rem) 2rem;
+        gap: 0.35rem;
+    }
 }
 @media (max-width: 720px) {
     .rv-pass-hero { padding: 0.8rem 0.9rem; }
@@ -1331,8 +1652,24 @@
     .rv-pass-doc-row,
     .rv-pass-fields,
     .rv-pass-billing-fields,
-    .rv-pass-journey-banner,
-    .rv-pass-charges { grid-template-columns: 1fr; }
+    .rv-pass-journey-banner { grid-template-columns: 1fr; }
+    .rv-pass-expense-headrow { display: none; }
+    .rv-pass-expense-row {
+        grid-template-columns: minmax(0, 1fr) 2rem;
+        grid-template-areas:
+            "concept remove"
+            "amount payment";
+        gap: 0.4rem 0.45rem;
+        padding: 0.55rem 0;
+    }
+    .rv-pass-expense-concept,
+    .rv-pass-expense-row > [data-concept] { grid-area: concept; }
+    .rv-pass-expense-amount { grid-area: amount; }
+    .rv-pass-expense-row > [data-payment] { grid-area: payment; }
+    .rv-pass-expense-remove,
+    .rv-pass-expense-slot { grid-area: remove; justify-self: end; }
+    .rv-pass-expenses-foot { justify-content: flex-end; }
+    .rv-pass-expenses-foot .rv-btn { flex: 0 0 auto; width: auto; }
     .rv-pass-billing { grid-template-columns: 1fr; }
     .rv-pass-sale .rv-pass-fees { grid-template-columns: 1fr 1fr; }
     .rv-pass-sale .rv-pass-fees .rv-btn { grid-column: 1 / -1; }

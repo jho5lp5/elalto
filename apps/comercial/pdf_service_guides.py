@@ -14,7 +14,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import cm, inch
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import HRFlowable, Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from apps.comercial.money import igv_breakdown, line_amount, money, money_str
 from apps.sales.format_to_dates import utc_to_local
@@ -847,6 +847,43 @@ def _company_short_name(order_obj):
 def _thanks_message(order_obj):
     brand = _company_short_name(order_obj).upper()
     return f'¡Gracias por enviar con {brand}!'
+
+
+PURCHASE_TERMS_EMAIL = 'camanaelalto06@gmail.com'
+_PURCHASE_KEEP_HTML = (
+    'CONSERVE ESTE DOCUMENTO: ES SU CONSTANCIA DE LA ENCOMIENDA.<br/>'
+    'LA EMPRESA NO SE RESPONSABILIZA POR DINERO, JOYAS NI DOCUMENTOS NO DECLARADOS.<br/>'
+    'EL PLAZO DE RECLAMAR ES DE 30 DIAS DESDE LA FECHA DE LLEGADA.'
+)
+
+
+def _purchase_terms_html(phone):
+    number = (phone or '').strip() or '-'
+    return (
+        'TERMINOS Y CONDICIONES:<br/>'
+        f'CONSULTAS, QUEJAS O RECLAMOS: {number} | {PURCHASE_TERMS_EMAIL}. '
+        'EL PASAJERO DEBE PRESENTARSE 30 MINUTOS ANTES DE LA PARTIDA Y, AL ABORDAR, '
+        'PRESENTAR SU BOLETA FISICA O DIGITAL.'
+    )
+
+
+def _purchase_closing(order_obj, styles, width):
+    company = getattr(order_obj, 'company', None)
+    phone = (getattr(company, 'phone', None) or '').strip()
+    center = styles['center_small']
+    thanks = ParagraphStyle(
+        'PurchaseThanks', fontName='Helvetica-Bold', fontSize=8, leading=10,
+        alignment=TA_CENTER, textColor=colors.black, spaceBefore=0, spaceAfter=0,
+    )
+    return [
+        Spacer(1, 1),
+        Paragraph(_purchase_terms_html(phone), center),
+        Spacer(1, 3),
+        HRFlowable(width=width, thickness=1.8, color=colors.black, spaceBefore=1, spaceAfter=2),
+        Paragraph(_PURCHASE_KEEP_HTML, center),
+        Spacer(1, 4),
+        Paragraph('¡GRACIAS POR SU COMPRA!', thanks),
+    ]
 
 
 def _property_label(code):
@@ -1734,13 +1771,13 @@ def build_bill_passenger(ticket, request=None):
             'Emitido mediante un PROVEEDOR Autorizado por la SUNAT',
             s['detail'],
         ))
-        elements.append(Spacer(1, 4))
+        elements.append(Spacer(1, 1))
 
         # --- QR ---
         igv_total = decimal.Decimal('0.00')
         elements.append(_qr_block(order_obj, width=wt, igv_total=igv_total, total=total, qr_cm=3.2))
-        elements.append(Spacer(1, 6))
-    elements.append(Paragraph('Gracias por viajar con nosotros', s['center']))
+        elements.append(Spacer(1, 1))
+    elements.extend(_purchase_closing(order_obj, s, wt))
 
     buff = io.BytesIO()
     doc = SimpleDocTemplate(
@@ -1815,9 +1852,9 @@ def build_bill_encomienda(order_obj, pk, request=None):
             s['center'],
         ),
         Paragraph('Emitido mediante PROVEEDOR autorizado por la SUNAT', s['center']),
-        Spacer(1, 1),
         _qr_block(order_obj, width=BILL_WT, igv_total=igv_total, total=total),
     ])
+    elements.extend(_purchase_closing(order_obj, s, BILL_WT))
 
     counter = max(order_obj.orderdetail_set.count(), 1)
     buff = io.BytesIO()
@@ -1832,3 +1869,159 @@ def build_bill_encomienda(order_obj, pk, request=None):
     )
     doc.build(elements)
     return _pdf_http_response(buff, order_obj, pk, request)
+
+
+def build_retention_ticket(programming, charges):
+    """Ticket térmico de retenciones, con el ancho y márgenes del ticket de pasajes."""
+    from django.utils import timezone
+
+    page_w = THERMAL_PAGE[0]
+    left = 0.039 * inch
+    right = 0
+    top = 0
+    bottom = 0.039 * inch
+    width = page_w - left - right
+    center = ParagraphStyle(
+        'RetCenter', fontName='Helvetica', fontSize=8, leading=10,
+        alignment=TA_CENTER, textColor=colors.black,
+    )
+    center_bold = ParagraphStyle(
+        'RetCenterBold', fontName='Helvetica-Bold', fontSize=9, leading=11,
+        alignment=TA_CENTER, textColor=colors.black,
+    )
+    left_style = ParagraphStyle(
+        'RetLeft', fontName='Helvetica', fontSize=8, leading=10,
+        alignment=TA_LEFT, textColor=colors.black,
+    )
+    right_style = ParagraphStyle(
+        'RetRight', fontName='Helvetica', fontSize=8, leading=10,
+        alignment=TA_RIGHT, textColor=colors.black,
+    )
+    total_style = ParagraphStyle(
+        'RetTotal', fontName='Helvetica-Bold', fontSize=9, leading=11,
+        alignment=TA_CENTER, textColor=colors.black,
+    )
+
+    company = programming.company if programming.company_id else None
+    business = ((company.business_name if company else '') or 'EL ALTO').strip().upper()
+    phone = ((company.phone if company else '') or (
+        programming.subsidiary.phone if programming.subsidiary_id else ''
+    ) or '').strip()
+    office = programming.subsidiary.name if programming.subsidiary_id else ''
+    creator = programming.created_by
+    user_name = ((creator.get_full_name() or creator.username) if creator else '').strip().upper()
+    when = programming.departure_date.strftime('%d/%m/%Y') if programming.departure_date else ''
+    plate = programming.truck.license_plate.strip().upper() if programming.truck_id and programming.truck.license_plate else ''
+    driver = (programming.support_pilot or '').strip().upper()
+    clock = ''
+    if programming.truck_exit:
+        moment = programming.truck_exit
+        if timezone.is_aware(moment):
+            moment = timezone.localtime(moment)
+        hour = moment.hour
+        clock = f'{(hour % 12 or 12):02d}:{moment.minute:02d} {"PM" if hour >= 12 else "AM"}'
+
+    lines = [
+        Paragraph('Emp. Transporte', center_bold),
+        Paragraph(f'"{business}"', center_bold),
+    ]
+    if company and company.ruc:
+        lines.append(Paragraph(f'RUC {company.ruc}', center))
+    meta_label = ParagraphStyle(
+        'RetMetaLabel', fontName='Helvetica', fontSize=8, leading=10,
+        alignment=TA_LEFT, textColor=colors.black,
+    )
+    meta_value = ParagraphStyle(
+        'RetMetaValue', fontName='Helvetica', fontSize=8, leading=10,
+        alignment=TA_LEFT, textColor=colors.black,
+    )
+    meta_pairs = []
+    if office:
+        meta_pairs.append(('Of.', office.upper()))
+    if phone:
+        meta_pairs.append(('Telf:', phone))
+    if programming.retention_number():
+        meta_pairs.append(('Serie:', programming.retention_number()))
+    if user_name:
+        meta_pairs.append(('Usuario:', user_name))
+    if when:
+        meta_pairs.append(('Fecha:', when))
+    if meta_pairs:
+        label_w = 58
+        meta = Table(
+            [[Paragraph(label, meta_label), Paragraph(value, meta_value)] for label, value in meta_pairs],
+            colWidths=[label_w, width - label_w],
+        )
+        meta.setStyle(TableStyle([
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
+            ('LEFTPADDING', (0, 0), (0, -1), 8),
+            ('RIGHTPADDING', (0, 0), (0, -1), 6),
+            ('LEFTPADDING', (1, 0), (1, -1), 0),
+            ('RIGHTPADDING', (1, 0), (1, -1), 8),
+            ('TOPPADDING', (0, 0), (-1, -1), 0),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
+        ]))
+        lines.append(Spacer(1, 2))
+        lines.append(meta)
+
+    rule = HRFlowable(width=width, thickness=0.8, color=colors.black, spaceBefore=2, spaceAfter=2)
+    bold_rule = HRFlowable(width=width, thickness=1.6, color=colors.black, spaceBefore=2, spaceAfter=2)
+    lines.extend([Spacer(1, 2), rule])
+    plate_line = f'Placa : {plate}' if plate else 'Placa :'
+    if clock:
+        plate_line = f'{plate_line}    {clock}'
+    lines.append(Paragraph(plate_line, left_style))
+    if driver:
+        lines.append(Paragraph(f'Chofer : {driver}', left_style))
+    lines.extend([
+        Spacer(1, 2), rule, Spacer(1, 2),
+        Paragraph('RETENCIONES DEL VEHICULO', center_bold),
+        Spacer(1, 2),
+    ])
+
+    body = []
+    total = decimal.Decimal('0.00')
+    for charge in charges:
+        amount = charge.amount or decimal.Decimal('0.00')
+        if amount <= 0:
+            continue
+        total += amount
+        body.append([
+            Paragraph((charge.concept or '').upper(), left_style),
+            Paragraph(f'{amount:.2f}', right_style),
+        ])
+    if body:
+        table = Table(body, colWidths=[width * 0.68, width * 0.32])
+        table.setStyle(TableStyle([
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('ALIGN', (0, 0), (0, -1), 'LEFT'),
+            ('ALIGN', (1, 0), (1, -1), 'RIGHT'),
+            ('LEFTPADDING', (0, 0), (0, -1), 8),
+            ('RIGHTPADDING', (0, 0), (0, -1), 6),
+            ('LEFTPADDING', (1, 0), (1, -1), 6),
+            ('RIGHTPADDING', (1, 0), (1, -1), 8),
+            ('TOPPADDING', (0, 0), (-1, -1), 1),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 1),
+        ]))
+        lines.append(table)
+    lines.extend([
+        Spacer(1, 3), bold_rule,
+        Paragraph(f'Total ==&gt; S/. {total:.2f}', total_style),
+        Spacer(1, 2), bold_rule,
+        Paragraph(f'Saldo ==&gt; S/. -{total:.2f}', total_style),
+    ])
+
+    height = 2.85 * inch + (0.32 * inch * max(len(body), 1))
+    buff = io.BytesIO()
+    document = SimpleDocTemplate(
+        buff,
+        pagesize=(page_w, height),
+        leftMargin=left,
+        rightMargin=right,
+        topMargin=top,
+        bottomMargin=bottom,
+        title='Retenciones',
+    )
+    document.build(lines)
+    return buff.getvalue()

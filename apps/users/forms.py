@@ -301,6 +301,18 @@ class SubsidiarySeriesForm(forms.Form):
         required=False,
         widget=forms.TextInput(attrs={'class': 'rv-form-control', 'placeholder': 'Ej: MC01'}),
     )
+    serial_route_sheet = forms.CharField(
+        label='Serie hoja de ruta',
+        max_length=10,
+        required=False,
+        widget=forms.TextInput(attrs={'class': 'rv-form-control', 'placeholder': 'Ej: H001'}),
+    )
+    serial_retention = forms.CharField(
+        label='Serie retenciones',
+        max_length=10,
+        required=False,
+        widget=forms.TextInput(attrs={'class': 'rv-form-control', 'placeholder': 'Ej: 001'}),
+    )
 
 
 class CompanyForm(forms.ModelForm):

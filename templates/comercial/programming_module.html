@@ -40,7 +40,16 @@
                     <select class="rv-form-control" id="filter-service-type" name="service_type">
                         <option value="">Todos</option>
                         {% for code, label in service_types %}
-                            <option value="{{ code }}">{{ label }}</option>
+                            <option value="{{ code }}" {% if code == 'V' %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="rv-form-group">
+                    <label for="filter-user">Usuario</label>
+                    <select class="rv-form-control" id="filter-user" name="user">
+                        <option value="">Todos</option>
+                        {% for item in programming_users %}
+                            <option value="{{ item.id }}">{{ item.name }}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -71,6 +80,14 @@
 </div>
 
 <div class="modal fade" id="modalProgramming" tabindex="-1" aria-hidden="true"></div>
+
+<div class="modal fade rv-prog-summary-modal" id="prog-summary-modal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+        <div class="modal-content" id="prog-summary-body">
+            <div class="modal-body text-center text-muted py-5">Cargando resumen…</div>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block extrajs %}
@@ -92,6 +109,9 @@
             language: language,
             pageLength: 15,
             autoWidth: false,
+            searching: false,
+            lengthChange: false,
+            info: false,
         });
     }
     initProgrammingTable();
@@ -157,17 +177,24 @@
                 } else {
                     toastr.success(response.message);
                     $('#modalProgramming').modal('hide');
-                    if (response.grid) {
-                        reloadProgrammingGrid(response.grid);
-                    } else {
-                        location.reload();
-                    }
+                    $('#search-form').trigger('submit');
                 }
             },
             error: function (jq) {
                 $('#btn-save-programming').prop('disabled', false);
                 toastr.error(jq.responseJSON?.message || 'Error al guardar');
             }
+        });
+    });
+
+    $(document).on('click', '.rv-prog-summary-btn', function () {
+        const url = $(this).data('url');
+        $('#prog-summary-body').html('<div class="modal-body text-center text-muted py-5">Cargando resumen…</div>');
+        $('#prog-summary-modal').modal('show');
+        $.get(url).done(function (html) {
+            $('#prog-summary-body').html(html);
+        }).fail(function () {
+            $('#prog-summary-body').html('<div class="modal-body text-center text-danger py-5">No se pudo cargar el resumen.</div>');
         });
     });
 

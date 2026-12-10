@@ -147,7 +147,8 @@ class ElAltoFlowTests(TestCase):
         self.assertNotIn('MONEDA:', text)
         self.assertIn('ASIENTO:', text)
         self.assertIn('ALT-101', text)
-        self.assertIn('Gracias por viajar con nosotros', text)
+        self.assertIn('¡GRACIAS POR SU COMPRA!', text)
+        self.assertIn('TERMINOS Y CONDICIONES', text)
 
         second = self.client.post(
             '/comercial/pasajes/vender/',
@@ -416,7 +417,8 @@ class ElAltoFlowTests(TestCase):
         self.assertNotIn('SUNAT', text)
         self.assertIn('ASIENTO:', text)
         self.assertIn('ALT-101', text)
-        self.assertIn('Gracias por viajar con nosotros', text)
+        self.assertIn('¡GRACIAS POR SU COMPRA!', text)
+        self.assertIn('TERMINOS Y CONDICIONES', text)
 
     def test_bill_order_commodity_uses_passenger_contact_layout(self):
         Subsidiary.objects.create(

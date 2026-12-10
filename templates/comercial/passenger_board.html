@@ -2,17 +2,27 @@
 {% load static %}
 {% block title %}Emisión de pasajes — El Alto{% endblock %}
 {% block body %}
-<link rel="stylesheet" href="{% static 'css/elalto-passenger.css' %}?v=camana11">
-<div class="rv-page rv-guide-page rv-guide-service rv-guide-service-e rv-pass rv-pass-sale" id="ea-board"
+<link rel="stylesheet" href="{% static 'css/elalto-passenger.css' %}?v=camana27">
+<div class="rv-page rv-guide-page rv-guide-service rv-guide-service-e rv-pass rv-pass-sale{% if programming.status == 'E' %} is-closed{% endif %}" id="ea-board"
      data-sell="{% url 'comercial:passenger_sell' %}"
      data-reserve="{% url 'comercial:passenger_reserve' %}"
      data-release="{% url 'comercial:passenger_release' %}"
      data-cancel="{% url 'comercial:passenger_cancel' %}"
      data-lookup="{% url 'comercial:passenger_lookup' %}"
      data-fees="{% url 'comercial:passenger_fees' programming.id %}"
+     data-exit="{% url 'comercial:passenger_exit_time' programming.id %}"
+     data-close="{% url 'comercial:passenger_close' programming.id %}"
+     data-reopen="{% url 'comercial:passenger_reopen' programming.id %}"
+     data-summary="{% url 'comercial:programming_trip_summary' programming.id %}"
+     data-status="{{ programming.status }}"
+     data-exit-saved="{% if programming.truck_exit %}1{% else %}0{% endif %}"
+     data-exit-manual="{% if programming.exit_time_manual %}1{% else %}0{% endif %}"
      data-csrf="{{ csrf_token }}">
 
-    <header class="rv-guide-hero rv-pass-hero">
+    <header class="rv-guide-hero rv-pass-hero{% if programming_creator %} rv-pass-hero-has-user{% endif %}">
+        {% if programming_creator %}
+        <div class="rv-pass-creator"><span>USUARIO:</span> {{ programming_creator }}</div>
+        {% endif %}
         <div class="rv-guide-hero-text rv-guide-hero-text--center">
             <h1><i class="fas fa-ticket-alt"></i> Emisión de pasajes</h1>
             <p class="rv-pass-hero-sub">
@@ -27,9 +37,17 @@
             <a class="rv-btn rv-pass-hero-btn" target="_blank" href="{% url 'comercial:passenger_manifest' programming.id %}">
                 <i class="fas fa-list"></i> Lista
             </a>
-            <a class="rv-btn rv-pass-hero-btn rv-pass-hero-btn-strong" target="_blank" href="{% url 'comercial:passenger_manifest_pdf' programming.id %}">
-                <i class="fas fa-file-pdf"></i> Manifiesto
-            </a>
+            <button type="button" class="rv-btn rv-pass-hero-btn {% if programming.status == 'E' %}is-locked{% else %}rv-pass-hero-btn-strong{% endif %}" id="ea-close-programming">
+                {% if programming.status == 'E' %}<i class="fas fa-lock"></i> Programación cerrada{% else %}Cerrar programación{% endif %}
+            </button>
+            <button type="button" class="rv-btn rv-pass-hero-btn{% if programming.status == 'E' %} rv-pass-hero-btn-strong{% endif %}" id="ea-summary-programming" {% if programming.status != 'E' %}hidden{% endif %}>
+                <i class="fas fa-clipboard-list"></i> Resumen
+            </button>
+            {% if can_reopen_programming %}
+            <button type="button" class="rv-btn rv-pass-hero-btn" id="ea-reopen-programming" {% if programming.status != 'E' %}hidden{% endif %}>
+                <i class="fas fa-unlock"></i> Reabrir
+            </button>
+            {% endif %}
         </div>
     </header>
 
@@ -241,32 +259,6 @@
                 <p class="rv-pass-note" id="ea-form-note">{{ stats.free }} libres · {{ stats.sold }} vendidos · {{ stats.reserved }} reservas</p>
             </section>
 
-            <section class="rv-guide-card rv-pass-card rv-pass-charges-card">
-                <div class="rv-guide-card-head">
-                    <span class="rv-guide-card-head-title"><i class="fas fa-coins"></i> Cobro del viaje</span>
-                    <span class="rv-pass-card-hint">Manifiesto y cuota de esta programación</span>
-                </div>
-                <div class="rv-pass-charges">
-                    <div class="rv-form-group">
-                        <label for="ea-manifest">Monto de manifiesto</label>
-                        <div class="rv-e-input-wrap">
-                            <i class="fas fa-file-invoice rv-e-input-icon"></i>
-                            <input id="ea-manifest" class="rv-form-control rv-e-input-pad" type="number" min="0" step="0.01" value="{{ programming.manifest_amount|stringformat:'.2f' }}">
-                        </div>
-                    </div>
-                    <div class="rv-form-group">
-                        <label for="ea-quota">Cuota diaria</label>
-                        <div class="rv-e-input-wrap">
-                            <i class="fas fa-coins rv-e-input-icon"></i>
-                            <input id="ea-quota" class="rv-form-control rv-e-input-pad" type="number" min="0" step="0.01" value="{{ programming.daily_quota|stringformat:'.2f' }}">
-                        </div>
-                    </div>
-                    <button type="button" class="rv-btn rv-btn-primary rv-pass-charges-save" id="ea-save-fees">
-                        <i class="fas fa-save"></i> Guardar
-                    </button>
-                </div>
-            </section>
-
             <section class="rv-guide-card rv-pass-card rv-pass-liquidation">
                 <div class="rv-guide-card-head rv-pass-liquidation-head">
                     <span class="rv-guide-card-head-title"><i class="fas fa-cash-register"></i> Liquidaciones</span>
@@ -319,7 +311,7 @@
         <aside class="rv-pass-sale-side">
             <div class="rv-pass-side-grid">
                 <section class="rv-guide-card rv-pass-card rv-pass-programming-card">
-                    <div class="rv-guide-card-head">
+                    <div class="rv-guide-card-head rv-pass-programming-head">
                         <span class="rv-guide-card-head-title"><i class="fas fa-route"></i> Programación</span>
                     </div>
                     <div class="rv-pass-journey-banner">
@@ -329,7 +321,16 @@
                         </div>
                         <div>
                             <span>Salida</span>
-                            <strong>{{ programming.departure_date|date:"d/m/Y" }}{% if programming.truck_exit %} · {{ programming.truck_exit|date:"H:i" }}{% endif %}</strong>
+                            <div class="rv-pass-exit">
+                                <strong>{{ programming.departure_date|date:"d/m/Y" }}</strong>
+                                <span class="rv-pass-exit-clock">
+                                    <input id="ea-exit-time" type="time" lang="en-US" step="60" value="{% if programming.truck_exit and programming.status == 'E' %}{{ programming.truck_exit|date:'H:i' }}{% elif programming.exit_time_manual and programming.truck_exit %}{{ programming.truck_exit|date:'H:i' }}{% endif %}" aria-label="Hora de salida"{% if programming.status == 'E' %} disabled{% endif %}>
+                                    <span id="ea-exit-live" class="rv-pass-exit-live"{% if programming.exit_time_manual or programming.status == 'E' %} hidden{% endif %}>En curso</span>
+                                    <button type="button" id="ea-save-exit" title="Guardar hora" aria-label="Guardar hora">
+                                        <i class="fas fa-save"></i>
+                                    </button>
+                                </span>
+                            </div>
                         </div>
                         <div>
                             <span>Unidad</span>
@@ -406,6 +407,70 @@
         </aside>
     </div>
 
+    <section class="rv-guide-card rv-pass-card rv-guide-card-full rv-pass-expenses" id="ea-expenses">
+        <div class="rv-pass-expenses-head">
+            <div>
+                <h2><i class="fas fa-wallet"></i> GASTOS</h2>
+                <p>{{ programming.support_pilot|default:"Sin conductor" }} · cada importe entra a la caja de la sede</p>
+            </div>
+            <strong id="ea-charge-total">S/ {{ driver_charge_total|floatformat:2 }}</strong>
+        </div>
+        <div class="rv-pass-expense-headrow" aria-hidden="true">
+            <span>Concepto</span>
+            <span>Importe</span>
+            <span>Pago</span>
+            <span></span>
+        </div>
+        <div id="ea-charge-rows">
+            {% for row in driver_charge_presets %}
+            <div class="rv-pass-expense-row" data-charge-row data-code="{{ row.code }}" data-id="{{ row.id }}">
+                <div class="rv-pass-expense-concept">
+                    <span>{{ row.concept }}</span>
+                    {% if row.posted %}<i class="fas fa-check-circle" title="En caja"></i>{% endif %}
+                </div>
+                <label class="rv-pass-expense-amount">
+                    <span>S/</span>
+                    <input class="rv-form-control" data-amount type="number" min="0" step="0.01" {% if row.amount != '0.00' %}value="{{ row.amount }}"{% endif %} placeholder="0.00" aria-label="Importe de {{ row.concept }}">
+                </label>
+                <select class="rv-form-control" data-payment aria-label="Pago de {{ row.concept }}">
+                    {% for code, label in payments.items %}
+                    <option value="{{ code }}" {% if code == row.payment %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                <span class="rv-pass-expense-slot"></span>
+            </div>
+            {% endfor %}
+            {% for row in driver_charge_extras %}
+            <div class="rv-pass-expense-row" data-charge-row data-code="" data-id="{{ row.id }}">
+                <input class="rv-form-control" data-concept type="text" maxlength="80" value="{{ row.concept }}" placeholder="CONCEPTO" aria-label="Concepto">
+                <label class="rv-pass-expense-amount">
+                    <span>S/</span>
+                    <input class="rv-form-control" data-amount type="number" min="0" step="0.01" {% if row.amount != '0.00' %}value="{{ row.amount }}"{% endif %} placeholder="0.00" aria-label="Importe">
+                </label>
+                <select class="rv-form-control" data-payment aria-label="Pago">
+                    {% for code, label in payments.items %}
+                    <option value="{{ code }}" {% if code == row.payment %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                <button type="button" class="rv-pass-expense-remove" data-remove-charge title="Quitar gasto" aria-label="Quitar gasto">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            {% endfor %}
+        </div>
+        <div class="rv-pass-expenses-foot">
+            <button type="button" class="rv-btn rv-btn-outline" id="ea-add-charge">
+                <i class="fas fa-plus"></i> Agregar
+            </button>
+            <a class="rv-btn rv-pass-expense-print" target="_blank" href="{% url 'comercial:passenger_retention_pdf' programming.id %}">
+                <i class="fas fa-print"></i> Imprimir
+            </a>
+            <button type="button" class="rv-btn rv-btn-primary" id="ea-save-fees">
+                <i class="fas fa-save"></i> Guardar
+            </button>
+        </div>
+    </section>
+
     <section class="rv-guide-card rv-pass-card rv-guide-card-full rv-pass-issued-card">
         <div class="rv-guide-card-head">
             <span class="rv-guide-card-head-title"><i class="fas fa-ticket-alt"></i> Pasajes emitidos</span>
@@ -422,6 +487,7 @@
                     <th><i class="fas fa-user"></i> Pasajero</th>
                     <th><i class="fas fa-route"></i> Ruta</th>
                     <th><i class="fas fa-money-bill-wave"></i> Importe</th>
+                    <th><i class="fas fa-wallet"></i> Pago</th>
                     <th></th>
                 </tr>
                 </thead>
@@ -437,8 +503,9 @@
                         <span>{{ ticket.destination_name }}</span>
                     </td>
                     <td><span class="rv-pass-issued-price">S/ {{ ticket.price }}</span></td>
+                    <td><span class="rv-pass-issued-pay">{{ ticket.payment_label }}</span></td>
                     <td class="rv-pass-issued-actions">
-                        <a class="rv-btn rv-btn-outline rv-pass-issued-btn" target="_blank" href="{% url 'comercial:passenger_ticket_print' ticket.id %}" title="Imprimir pasaje">
+                        <a class="rv-btn rv-pass-issued-btn rv-pass-issued-print" target="_blank" href="{% url 'comercial:passenger_ticket_print' ticket.id %}" title="Imprimir pasaje">
                             <i class="fas fa-print"></i><span>Imprimir</span>
                         </a>
                         <button type="button" class="rv-btn rv-pass-issued-btn rv-pass-issued-cancel ea-cancel" data-ticket="{{ ticket.id }}" title="Anular pasaje">
@@ -448,7 +515,7 @@
                 </tr>
                 {% empty %}
                 <tr class="rv-pass-issued-empty-row">
-                    <td colspan="6">
+                    <td colspan="7">
                         <div class="rv-pass-issued-empty">
                             <i class="fas fa-ticket-alt"></i>
                             <p>Aún no hay pasajes emitidos en este viaje</p>
@@ -462,12 +529,196 @@
     </section>
     {% endif %}
 </div>
+
+<div class="modal fade rv-modal rv-guide-print-modal" id="ea-close-modal"
+     tabindex="-1" role="dialog" aria-labelledby="ea-close-title" aria-hidden="true"
+     data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <button type="button" class="rv-guide-print-close" data-dismiss="modal" aria-label="Cerrar">
+                <span aria-hidden="true">&times;</span>
+            </button>
+            <div class="rv-guide-print-hero">
+                <div class="rv-guide-print-hero-badge" aria-hidden="true">
+                    <i class="fas fa-check"></i>
+                </div>
+                <h5 class="rv-guide-print-hero-title" id="ea-close-title">Programación cerrada</h5>
+                <p class="rv-guide-print-hero-sub">Seleccione los documentos a imprimir</p>
+            </div>
+            <div class="modal-body">
+                <div class="rv-guide-print-summary">
+                    <div class="rv-guide-print-summary-os">
+                        <span>Unidad</span>
+                        <strong>{% if programming.truck %}{{ programming.truck.license_plate }}{% else %}Sin unidad{% endif %}</strong>
+                    </div>
+                    <div class="rv-guide-print-summary-grid">
+                        <div class="rv-guide-print-chip">
+                            <span>Salida</span>
+                            <strong id="ea-close-clock">{% if programming.truck_exit %}{{ programming.truck_exit|date:"d/m/Y h:i A" }}{% else %}—{% endif %}</strong>
+                        </div>
+                        <div class="rv-guide-print-chip">
+                            <span>Conductor</span>
+                            <strong>{% if programming.support_pilot %}{{ programming.support_pilot }}{% else %}—{% endif %}</strong>
+                        </div>
+                    </div>
+                </div>
+                <div class="rv-guide-print-section">
+                    <span class="rv-guide-print-section-label">Documentos</span>
+                    <div class="rv-guide-print-actions is-triple">
+                        <a class="rv-guide-print-tile" target="_blank" rel="noopener" href="{% url 'comercial:passenger_manifest_pdf' programming.id %}">
+                            <span class="rv-guide-print-tile-icon"><i class="fas fa-file-pdf"></i></span>
+                            <strong class="rv-guide-print-tile-title">Manifiesto</strong>
+                            <small class="rv-guide-print-tile-meta">Pasajeros</small>
+                            <span class="rv-guide-print-tile-cta"><i class="fas fa-print"></i> Imprimir</span>
+                        </a>
+                        <a class="rv-guide-print-tile rv-guide-print-tile--voucher" target="_blank" rel="noopener" href="{% url 'comercial:passenger_route_sheet_pdf' programming.id %}">
+                            <span class="rv-guide-print-tile-icon"><i class="fas fa-route"></i></span>
+                            <strong class="rv-guide-print-tile-title">Hoja de ruta</strong>
+                            <small class="rv-guide-print-tile-meta">Recorrido</small>
+                            <span class="rv-guide-print-tile-cta"><i class="fas fa-print"></i> Imprimir</span>
+                        </a>
+                        <a class="rv-guide-print-tile rv-guide-print-tile--label" target="_blank" rel="noopener" href="{% url 'comercial:passenger_retention_pdf' programming.id %}">
+                            <span class="rv-guide-print-tile-icon"><i class="fas fa-receipt"></i></span>
+                            <strong class="rv-guide-print-tile-title">Gastos</strong>
+                            <small class="rv-guide-print-tile-meta">Retenciones</small>
+                            <span class="rv-guide-print-tile-cta"><i class="fas fa-print"></i> Imprimir</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="rv-btn rv-btn-outline rv-guide-print-done" data-dismiss="modal">
+                    Listo
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade rv-prog-summary-modal" id="ea-summary-modal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+        <div class="modal-content" id="ea-summary-body">
+            <div class="modal-body text-center text-muted py-5">Cargando resumen…</div>
+        </div>
+    </div>
+</div>
 {% endblock %}
 {% block extrajs %}
 <script>
 (function () {
     const root = document.getElementById('ea-board');
     const form = document.getElementById('ea-sale-form');
+    function formatExitClock(value) {
+        const parts = String(value || '').split(':');
+        let hour = parseInt(parts[0], 10);
+        if (!Number.isFinite(hour)) return '';
+        const minute = parts[1] || '00';
+        const suffix = hour >= 12 ? 'PM' : 'AM';
+        hour = hour % 12 || 12;
+        return String(hour).padStart(2, '0') + ':' + minute + ' ' + suffix;
+    }
+    let boardLocked = !!(root && root.dataset.status === 'E');
+    let exitTimer = null;
+
+    function applyClosedState() {
+        if (!root) return;
+        boardLocked = true;
+        root.dataset.status = 'E';
+        root.classList.add('is-closed');
+        if (exitTimer) {
+            clearInterval(exitTimer);
+            exitTimer = null;
+        }
+        const closeBtn = document.getElementById('ea-close-programming');
+        if (closeBtn) {
+            closeBtn.classList.remove('rv-pass-hero-btn-strong');
+            closeBtn.classList.add('is-locked');
+            closeBtn.innerHTML = '<i class="fas fa-lock"></i> Programación cerrada';
+        }
+        const summaryBtn = document.getElementById('ea-summary-programming');
+        if (summaryBtn) {
+            summaryBtn.hidden = false;
+            summaryBtn.classList.add('rv-pass-hero-btn-strong');
+        }
+        const reopenBtn = document.getElementById('ea-reopen-programming');
+        if (reopenBtn) reopenBtn.hidden = false;
+        root.querySelectorAll(
+            '#ea-sale-form input, #ea-sale-form select, #ea-sale-form button, #ea-expenses input, #ea-expenses select, #ea-expenses button, .ea-seat, .ea-cancel, #ea-exit-time, #ea-save-exit, .rv-pass-expense-remove'
+        ).forEach(function (el) {
+            el.disabled = true;
+        });
+        const exitLive = document.getElementById('ea-exit-live');
+        if (exitLive) exitLive.hidden = true;
+    }
+
+    async function postJson(url) {
+        const res = await fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': root.dataset.csrf,
+            },
+            body: '{}',
+        });
+        const data = await res.json();
+        if (!res.ok || data.success === false) {
+            throw new Error(data.message || 'No se pudo completar.');
+        }
+        return data;
+    }
+
+    const closeProgramming = document.getElementById('ea-close-programming');
+    if (closeProgramming && root) {
+        closeProgramming.addEventListener('click', async function () {
+            if (root.dataset.status === 'E') {
+                if (window.jQuery) window.jQuery('#ea-close-modal').modal('show');
+                return;
+            }
+            if (!confirm('¿Desea cerrar la programación?')) return;
+            try {
+                await postJson(root.dataset.close);
+                applyClosedState();
+                if (window.jQuery) window.jQuery('#ea-close-modal').modal('show');
+            } catch (error) {
+                if (window.toastr) toastr.error(error.message);
+                else alert(error.message);
+            }
+        });
+    }
+    const summaryProgramming = document.getElementById('ea-summary-programming');
+    if (summaryProgramming && root) {
+        summaryProgramming.addEventListener('click', function () {
+            const body = document.getElementById('ea-summary-body');
+            if (body) {
+                body.innerHTML = '<div class="modal-body text-center text-muted py-5">Cargando resumen…</div>';
+            }
+            if (window.jQuery) window.jQuery('#ea-summary-modal').modal('show');
+            fetch(root.dataset.summary, {credentials: 'same-origin'}).then(function (res) {
+                if (!res.ok) throw new Error('No se pudo cargar el resumen.');
+                return res.text();
+            }).then(function (html) {
+                if (body) body.innerHTML = html;
+            }).catch(function (error) {
+                if (body) {
+                    body.innerHTML = '<div class="modal-body text-center text-danger py-5">No se pudo cargar el resumen.</div>';
+                }
+                if (window.toastr) toastr.error(error.message);
+            });
+        });
+    }
+    const reopenProgramming = document.getElementById('ea-reopen-programming');
+    if (reopenProgramming && root) {
+        reopenProgramming.addEventListener('click', async function () {
+            if (!confirm('¿Desea reabrir la programación? Volverá a estado Programado.')) return;
+            try {
+                await postJson(root.dataset.reopen);
+                window.location.reload();
+            } catch (error) {
+                if (window.toastr) toastr.error(error.message);
+                else alert(error.message);
+            }
+        });
+    }
     if (!root || !form) return;
 
     const csrf = root.dataset.csrf;
@@ -731,6 +982,7 @@
     });
     document.querySelectorAll('.ea-seat[data-seat-id]').forEach(function (button) {
         button.addEventListener('click', function () {
+            if (boardLocked) return;
             if (selected === this && this.dataset.status !== 'R') {
                 paintSelection(null);
                 return;
@@ -743,17 +995,157 @@
     if (originEl && !originEl.disabled) {
         originEl.addEventListener('change', paintRoute);
     }
-    document.getElementById('ea-save-fees').addEventListener('click', async function () {
-        try {
-            const data = await post(root.dataset.fees, {
-                manifest_amount: document.getElementById('ea-manifest').value,
-                daily_quota: document.getElementById('ea-quota').value,
+    const chargeRows = document.getElementById('ea-charge-rows');
+    const chargeTotal = document.getElementById('ea-charge-total');
+    function chargeAmount(row) {
+        const value = parseFloat(row.querySelector('[data-amount]').value);
+        return Number.isFinite(value) && value > 0 ? value : 0;
+    }
+    function paintChargeTotal() {
+        if (!chargeRows || !chargeTotal) return;
+        const total = Array.from(chargeRows.querySelectorAll('[data-charge-row]'))
+            .reduce(function (sum, row) { return sum + chargeAmount(row); }, 0);
+        chargeTotal.textContent = 'S/ ' + total.toFixed(2);
+    }
+    function bindChargeRow(row) {
+        row.querySelector('[data-amount]').addEventListener('input', paintChargeTotal);
+        const remove = row.querySelector('[data-remove-charge]');
+        if (remove) {
+            remove.addEventListener('click', function () {
+                if (boardLocked) return;
+                row.remove();
+                paintChargeTotal();
             });
-            toast(true, data.message);
-        } catch (error) { toast(false, error.message); }
-    });
+        }
+    }
+    if (chargeRows) {
+        chargeRows.querySelectorAll('[data-charge-row]').forEach(bindChargeRow);
+        document.getElementById('ea-add-charge').addEventListener('click', function () {
+            if (boardLocked) return;
+            const sample = chargeRows.querySelector('[data-payment]');
+            const row = document.createElement('div');
+            row.className = 'rv-pass-expense-row';
+            row.dataset.chargeRow = '';
+            row.dataset.code = '';
+            row.innerHTML = ''
+                + '<input class="rv-form-control" data-concept type="text" maxlength="80" placeholder="CONCEPTO" aria-label="Concepto">'
+                + '<label class="rv-pass-expense-amount"><span>S/</span>'
+                + '<input class="rv-form-control" data-amount type="number" min="0" step="0.01" placeholder="0.00" aria-label="Importe"></label>'
+                + '<select class="rv-form-control" data-payment aria-label="Pago">'
+                + (sample ? sample.innerHTML : '<option value="E" selected>Efectivo</option>')
+                + '</select>'
+                + '<button type="button" class="rv-pass-expense-remove" data-remove-charge title="Quitar gasto" aria-label="Quitar gasto">'
+                + '<i class="fas fa-times"></i></button>';
+            const payment = row.querySelector('[data-payment]');
+            if (payment) payment.value = 'E';
+            chargeRows.appendChild(row);
+            bindChargeRow(row);
+            const concept = row.querySelector('[data-concept]');
+            concept.addEventListener('input', function () {
+                const start = concept.selectionStart;
+                concept.value = concept.value.toUpperCase();
+                concept.setSelectionRange(start, start);
+            });
+            concept.focus();
+        });
+        chargeRows.querySelectorAll('[data-concept]').forEach(function (concept) {
+            concept.addEventListener('input', function () {
+                const start = concept.selectionStart;
+                concept.value = concept.value.toUpperCase();
+                concept.setSelectionRange(start, start);
+            });
+        });
+        const exitTime = document.getElementById('ea-exit-time');
+        const exitLive = document.getElementById('ea-exit-live');
+        let exitManual = root.dataset.exitManual === '1';
+        let quietUntil = 0;
+        let lastSavedMinute = exitTime ? exitTime.value : '';
+        function nowClock() {
+            const moment = new Date();
+            return String(moment.getHours()).padStart(2, '0') + ':' + String(moment.getMinutes()).padStart(2, '0');
+        }
+        function paintCloseClock(value) {
+            const clock = document.getElementById('ea-close-clock');
+            if (!clock) return;
+            clock.textContent = value
+                ? '{{ programming.departure_date|date:"d/m/Y" }} ' + formatExitClock(value)
+                : '—';
+        }
+        async function storeExit(value, manual, quiet) {
+            if (boardLocked) return null;
+            const data = await post(root.dataset.exit, { exit_time: value, manual: manual ? '1' : '0' });
+            root.dataset.exitSaved = data.exit_time ? '1' : '0';
+            root.dataset.exitManual = data.manual ? '1' : '0';
+            exitManual = root.dataset.exitManual === '1';
+            if (exitLive) exitLive.hidden = exitManual;
+            lastSavedMinute = data.exit_time || '';
+            paintCloseClock(data.exit_time);
+            if (!quiet) toast(true, data.message);
+            return data;
+        }
+        function tickExit() {
+            if (boardLocked || exitManual || !exitTime) return;
+            const next = nowClock();
+            if (exitTime.value === next) return;
+            quietUntil = Date.now() + 500;
+            exitTime.value = next;
+            if (next === lastSavedMinute) return;
+            storeExit(next, false, true).catch(function () {});
+        }
+        if (exitTime && !boardLocked) {
+            if (!exitManual) {
+                quietUntil = Date.now() + 500;
+                exitTime.value = nowClock();
+                storeExit(exitTime.value, false, true).catch(function () {});
+            }
+            let editTimer = null;
+            exitTime.addEventListener('input', function () {
+                if (Date.now() < quietUntil) return;
+                exitManual = true;
+                root.dataset.exitManual = '1';
+                if (exitLive) exitLive.hidden = true;
+                clearTimeout(editTimer);
+                const value = exitTime.value;
+                editTimer = setTimeout(function () {
+                    storeExit(value, true, true).catch(function () {});
+                }, 400);
+            });
+            exitTimer = setInterval(tickExit, 1000);
+        }
+        const saveExit = document.getElementById('ea-save-exit');
+        if (saveExit && exitTime) {
+            saveExit.addEventListener('click', async function () {
+                exitManual = true;
+                try {
+                    await storeExit(exitTime.value, true, false);
+                } catch (error) { toast(false, error.message); }
+            });
+        }
+        document.getElementById('ea-save-fees').addEventListener('click', async function () {
+            if (boardLocked) return;
+            const charges = Array.from(chargeRows.querySelectorAll('[data-charge-row]')).map(function (row) {
+                const concept = row.querySelector('[data-concept]');
+                const payment = row.querySelector('[data-payment]');
+                return {
+                    id: row.dataset.id || '',
+                    code: row.dataset.code || '',
+                    concept: concept ? concept.value : '',
+                    amount: row.querySelector('[data-amount]').value,
+                    payment_method: payment ? payment.value : 'E',
+                };
+            });
+            try {
+                const data = await post(root.dataset.fees, {
+                    charges: charges,
+                });
+                toast(true, data.message);
+                window.setTimeout(function () { window.location.reload(); }, 700);
+            } catch (error) { toast(false, error.message); }
+        });
+    }
     form.addEventListener('submit', async function (event) {
         event.preventDefault();
+        if (boardLocked) return;
         if (!selected) {
             toast(false, 'Seleccione un asiento.');
             return;
@@ -811,7 +1203,7 @@
         }
     });
     document.getElementById('ea-reserve').addEventListener('click', async function () {
-        if (!selected) return;
+        if (boardLocked || !selected) return;
         try {
             const data = await post(root.dataset.reserve, {
                 seat_id: selected.dataset.seatId,
@@ -822,7 +1214,7 @@
         } catch (error) { toast(false, error.message); }
     });
     document.getElementById('ea-release').addEventListener('click', async function () {
-        if (!selected) return;
+        if (boardLocked || !selected) return;
         if (selected.dataset.status !== 'R') {
             paintSelection(null);
             toast(true, 'Selección liberada.');
@@ -836,6 +1228,7 @@
     });
     document.querySelectorAll('.ea-cancel').forEach(function (button) {
         button.addEventListener('click', async function () {
+            if (boardLocked) return;
             if (!confirm('¿Anular este pasaje y liberar el asiento?')) return;
             try {
                 const data = await post(root.dataset.cancel, {
@@ -851,6 +1244,7 @@
     applyDocLength();
     paintRoute();
     setBilling('B');
+    if (boardLocked) applyClosedState();
 })();
 </script>
 {% endblock %}

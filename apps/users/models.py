@@ -58,6 +58,8 @@ class SubsidiarySerial(models.Model):
         ('P', 'Programación'),
         ('A', 'Manifiesto de carga'),
         ('V', 'Pasajes'),
+        ('H', 'Hoja de ruta'),
+        ('R', 'Retenciones'),
     )
     DOCUMENT_TYPE_CHOICES = (
         ('T', 'Orden de servicio'),

@@ -1,6 +1,6 @@
 from apps.users.models import SubsidiarySerial
 
-SERVICE_TYPES = ('E', 'P', 'A', 'V')
+SERVICE_TYPES = ('E', 'P', 'A', 'V', 'H', 'R')
 
 
 def get_serial_record(subsidiary, company, service_type, document_type='T'):
@@ -61,7 +61,7 @@ def resolve_document_type(service_type, doc_type='T'):
 
 
 def ensure_service_serials(subsidiary, company, serials_map=None):
-    """Crea filas de serie para encomiendas, programación, manifiesto y pasajes."""
+    """Crea filas de serie para encomiendas, programación, manifiesto, pasajes y hoja de ruta."""
     serials_map = serials_map or {}
     created = []
 
@@ -70,6 +70,8 @@ def ensure_service_serials(subsidiary, company, serials_map=None):
         ('P', 'T'),
         ('A', 'G'),
         ('V', 'T'), ('V', 'B'), ('V', 'F'),
+        ('H', 'T'),
+        ('R', 'T'),
     ):
         default_serial = serials_map.get((service_type, document_type), '')
         record, was_created = SubsidiarySerial.objects.get_or_create(
@@ -105,6 +107,8 @@ SERVICE_SERIAL_GROUPS = (
         ('B', 'Boleta'),
         ('F', 'Factura'),
     )),
+    ('H', 'Hoja de ruta', (('T', 'Serie'),)),
+    ('R', 'Retenciones', (('T', 'Serie'),)),
 )
 
 
@@ -145,4 +149,6 @@ def serials_form_context(subsidiary, company):
         'serial_passenger_factura': _serial('V', 'F'),
         'serial_cargo_manifest': _serial('A', 'G'),
         'serial_manifiesto': _serial('P', 'T'),
+        'serial_route_sheet': _serial('H', 'T'),
+        'serial_retention': _serial('R', 'T'),
     }

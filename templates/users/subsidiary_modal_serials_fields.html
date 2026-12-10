@@ -108,6 +108,28 @@
                            value="{{ serial_manifiesto }}" placeholder="Ej: MF01" autocomplete="off">
                 {% endif %}
             </div>
+            <div class="rv-form-group">
+                <label for="{% if series_form %}id_serial_route_sheet{% else %}serial_route_sheet{% endif %}">
+                    <span class="rv-service-pill rv-service-pill-p">H</span> Hoja de ruta
+                </label>
+                {% if series_form %}
+                    {{ series_form.serial_route_sheet }}
+                {% else %}
+                    <input class="rv-form-control" id="serial_route_sheet" name="serial_route_sheet" maxlength="10"
+                           value="{{ serial_route_sheet }}" placeholder="Ej: H001" autocomplete="off">
+                {% endif %}
+            </div>
+            <div class="rv-form-group">
+                <label for="{% if series_form %}id_serial_retention{% else %}serial_retention{% endif %}">
+                    <span class="rv-service-pill rv-service-pill-p">R</span> Retenciones
+                </label>
+                {% if series_form %}
+                    {{ series_form.serial_retention }}
+                {% else %}
+                    <input class="rv-form-control" id="serial_retention" name="serial_retention" maxlength="10"
+                           value="{{ serial_retention }}" placeholder="Ej: 001" autocomplete="off">
+                {% endif %}
+            </div>
         </div>
     </section>
 </div>

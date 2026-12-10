@@ -146,7 +146,7 @@ class Programming(models.Model):
     STATUS_CHOICES = (
         ('P', 'Programado'),
         ('R', 'En ruta'),
-        ('E', 'Entregado'),
+        ('E', 'Cerrado'),
         ('C', 'Cancelado'),
     )
     id = models.AutoField(primary_key=True)
@@ -164,8 +164,13 @@ class Programming(models.Model):
     km_ending = models.CharField('km inicial', max_length=6, null=True, blank=True)
     correlative = models.CharField(verbose_name='Correlativo', max_length=45, null=True, blank=True)
     serial = models.CharField(verbose_name='Serie', max_length=4, null=True, blank=True)
+    route_sheet_serial = models.CharField('Serie hoja de ruta', max_length=10, blank=True, default='')
+    route_sheet_correlative = models.CharField('Correlativo hoja de ruta', max_length=20, blank=True, default='')
     company = models.ForeignKey('users.Company', on_delete=models.SET_NULL, null=True, blank=True)
     truck_exit = models.DateTimeField(null=True, blank=True)
+    exit_time_manual = models.BooleanField(
+        'Hora de salida editada', default=False,
+    )
     price = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     manifest_amount = models.DecimalField(
         'Monto de manifiesto', max_digits=10, decimal_places=2, default=0,
@@ -175,6 +180,12 @@ class Programming(models.Model):
     )
     support_pilot = models.CharField(max_length=500, null=True, blank=True)
     support_copilot = models.CharField(max_length=500, null=True, blank=True)
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='programmings_created', verbose_name='Creado por',
+    )
+    retention_serial = models.CharField('Serie retenciones', max_length=10, blank=True, default='')
+    retention_correlative = models.CharField('Correlativo retenciones', max_length=20, blank=True, default='')
     route = models.ForeignKey(
         'Route', on_delete=models.SET_NULL, null=True, blank=True,
         related_name='programmings', verbose_name='Ruta',
@@ -187,6 +198,16 @@ class Programming(models.Model):
         """Hora de salida formateada desde truck_exit."""
         if self.truck_exit:
             return self.truck_exit.strftime('%H:%M')
+        return ''
+
+    def retention_number(self):
+        if self.retention_serial and self.retention_correlative:
+            return f'{self.retention_serial} - {str(self.retention_correlative).zfill(6)}'
+        return ''
+
+    def route_sheet_number(self):
+        if self.route_sheet_serial and self.route_sheet_correlative:
+            return f'{self.route_sheet_serial}-{str(self.route_sheet_correlative).zfill(6)}'
         return ''
 
     def get_turn_display(self):
@@ -525,6 +546,14 @@ class PassengerTicket(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
+    def payment_label(self):
+        return {
+            'E': 'Efectivo',
+            'T': 'Tarjeta',
+            'Y': 'Yape',
+            'R': 'Transferencia',
+        }.get(self.payment_method or 'E', 'Efectivo')
+
     def code(self):
         if self.serial and self.correlative:
             return f'{self.serial}-{str(self.correlative).zfill(6)}'
@@ -537,3 +566,42 @@ class PassengerTicket(models.Model):
         verbose_name = 'Pasaje'
         verbose_name_plural = 'Pasajes'
         ordering = ['-created_at']
+
+
+class ProgrammingDriverCharge(models.Model):
+    """Gasto que se cobra al conductor de una programación y entra a caja."""
+
+    PRESET_CODES = (
+        ('M', 'Monto de manifiesto'),
+        ('C', 'Cuota diaria'),
+        ('G', 'GPS'),
+        ('P', 'Préstamo'),
+        ('S', 'SOAT'),
+    )
+    programming = models.ForeignKey(
+        Programming, on_delete=models.CASCADE, related_name='driver_charges',
+    )
+    code = models.CharField(max_length=1, blank=True, default='')
+    concept = models.CharField('Concepto', max_length=80)
+    amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    payment_method = models.CharField('Medio de pago', max_length=1, default='E')
+    cash_flow = models.ForeignKey(
+        'accounting.CashFlow', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='driver_charges',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f'{self.concept} · {self.amount}'
+
+    class Meta:
+        verbose_name = 'Gasto del conductor'
+        verbose_name_plural = 'Gastos del conductor'
+        ordering = ['id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['programming', 'code'],
+                condition=~models.Q(code=''),
+                name='unique_preset_driver_charge',
+            ),
+        ]

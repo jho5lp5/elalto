@@ -1,0 +1,103 @@
+<div class="rv-prog-summary-head">
+    <button type="button" class="rv-prog-summary-close" data-dismiss="modal" aria-label="Cerrar">&times;</button>
+    <p>Resumen del viaje</p>
+    <h5>
+        {% if programming.truck %}{{ programming.truck.license_plate }}{% else %}Sin unidad{% endif %}
+    </h5>
+    <div class="rv-prog-summary-meta">
+        <span>{% if programming.departure_date %}{{ programming.departure_date|date:"d/m/Y" }}{% else %}Sin fecha{% endif %}</span>
+        <span>{{ programming.support_pilot|default:"Sin conductor" }}</span>
+        <span>{{ creator_name }}</span>
+    </div>
+</div>
+<div class="modal-body rv-prog-summary-body">
+    <div class="rv-prog-summary-note">
+        <span>Observaciones</span>
+        <p>{{ programming.observation|default:"—" }}</p>
+    </div>
+    <div class="rv-prog-summary-totals">
+        <div>
+            <span>Pasajes</span>
+            <strong>S/ {{ ticket_total|floatformat:2 }}</strong>
+        </div>
+        <div>
+            <span>Retenciones</span>
+            <strong>S/ {{ retention_total|floatformat:2 }}</strong>
+        </div>
+        <div class="is-total">
+            <span>Total</span>
+            <strong>S/ {{ balance|floatformat:2 }}</strong>
+        </div>
+    </div>
+
+    <section class="rv-prog-summary-block">
+        <header>
+            <h6><i class="fas fa-ticket-alt"></i> Pasajes emitidos</h6>
+            <span>{{ tickets|length }}</span>
+        </header>
+        <div class="rv-prog-summary-table-wrap">
+            <table class="rv-prog-summary-table">
+                <thead>
+                <tr>
+                    <th>Boleto</th>
+                    <th>Asiento</th>
+                    <th>Pasajero</th>
+                    <th>Ruta</th>
+                    <th>Pago</th>
+                    <th>Importe</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for ticket in tickets %}
+                <tr>
+                    <td><b>{{ ticket.code }}</b></td>
+                    <td>{{ ticket.seat.cell.label }}</td>
+                    <td>{{ ticket.passenger_name }}</td>
+                    <td>{{ ticket.origin.name }} → {{ ticket.destination_name }}</td>
+                    <td>{{ ticket.payment_label }}</td>
+                    <td class="is-money">S/ {{ ticket.price|floatformat:2 }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="is-empty">No hay pasajes emitidos en esta programación.</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="rv-prog-summary-block">
+        <header>
+            <h6><i class="fas fa-receipt"></i> Retenciones del conductor</h6>
+            <span>{{ charges|length }}</span>
+        </header>
+        <div class="rv-prog-summary-table-wrap">
+            <table class="rv-prog-summary-table">
+                <thead>
+                <tr>
+                    <th>Concepto</th>
+                    <th>Pago</th>
+                    <th>Importe</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for charge in charges %}
+                <tr>
+                    <td>{{ charge.concept|upper }}</td>
+                    <td>{{ charge.pay_label }}</td>
+                    <td class="is-money">S/ {{ charge.amount|floatformat:2 }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="3" class="is-empty">No hay retenciones registradas.</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+<div class="modal-footer">
+    <button type="button" class="rv-btn rv-btn-outline" data-dismiss="modal">Cerrar</button>
+</div>

@@ -576,10 +576,10 @@ def _print_destination_delivery_ticket(request, order_obj, pk):
         ('BOX', (0, 0), (-1, -1), 0.6, colors.black),
         ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('LEFTPADDING', (0, 0), (-1, -1), 3),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 3),
-        ('TOPPADDING', (0, 0), (-1, -1), 3),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+        ('LEFTPADDING', (0, 0), (-1, -1), 2),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 2),
+        ('TOPPADDING', (0, 0), (-1, -1), 1),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 1),
     ]))
     ana_c9 = Table([[_qr_box]], colWidths=[_wt])
     ana_c9.setStyle(TableStyle([
@@ -666,9 +666,9 @@ def _print_destination_delivery_ticket(request, order_obj, pk):
             Paragraph(observation.upper(), h_left),
         ])
     dictionary.extend([
-        Spacer(8, 8),
+        Spacer(2, 2),
         ana_c9,
-        Spacer(10, 10),
+        Spacer(2, 2),
         _separator(_wt),
         Spacer(2, 2),
         Paragraph('FIRMA Y DOCUMENTO DE IDENTIDAD', styles['Helvetica_Bold_Center_8']),
@@ -1124,10 +1124,10 @@ def print_ticket_order_commodity(request, pk=None):  # Ticket/Guia de encomienda
         ('BOX', (0, 0), (-1, -1), 0.6, colors.HexColor('#d1d5db')),
         ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('LEFTPADDING', (0, 0), (-1, -1), 4),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 4),
-        ('TOPPADDING', (0, 0), (-1, -1), 4),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ('LEFTPADDING', (0, 0), (-1, -1), 2),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 2),
+        ('TOPPADDING', (0, 0), (-1, -1), 1),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 1),
     ]))
     ana_c9 = Table([[_qr_box]], colWidths=[_wt])
     ana_c9.setStyle(TableStyle([
@@ -1216,23 +1216,11 @@ def print_ticket_order_commodity(request, pk=None):  # Ticket/Guia de encomienda
         dictionary.append(Paragraph('OBSERVACIÓN:', styles["Helvetica_Bold_Left_7"]))
         dictionary.append(Spacer(2, 2))
         dictionary.append(Paragraph(observation.upper(), h_left))
-    dictionary.append(Spacer(10, 10))
+    dictionary.append(Spacer(2, 2))
     dictionary.append(ana_c9)
-    dictionary.append(Spacer(2, 2))
-    dictionary.append(Paragraph(
-        "TERMINOS Y CONDICIONES: <br/>"
-        "1.    El remitente declara que la información y el contenido de la encomienda son veraces y de libre transporte. <br/>"
-        "2.    La empresa no se responsabiliza por objetos de valor o contenido no declarado. <br/>"
-        "3.    La entrega se realizará al destinatario o persona autorizada, previa identificación. <br/>"
-        "4.    La empresa no será responsable por demoras ocasionadas por caso fortuito o fuerza mayor. <br/>"
-        "5.    Al contratar el servicio, el cliente acepta los presentes términos y condiciones. <br/>",
-        h_terms))
-    dictionary.append(Spacer(6, 6))
-    dictionary.append(_separator(_wt))
-    dictionary.append(Spacer(2, 2))
-    dictionary.append(Paragraph(
-        "¡Gracias por confiar en nosotros!",
-        h_center))
+    dictionary.append(Spacer(1, 1))
+    from .pdf_service_guides import _purchase_closing
+    dictionary.extend(_purchase_closing(order_obj, {'center_small': h_center_7}, _wt))
 
     doc.build(dictionary)
 
@@ -1538,7 +1526,7 @@ def print_ticket_order_passenger(request, pk=None):  # Boleto de viaje boleta / 
     _dictionary.append(Paragraph(line, styles["Center2"]))
     _dictionary.append(Spacer(-2, -2))
     _dictionary.append(Paragraph(
-        "¡Gracias por viajar con nosotros!",
+        "¡GRACIAS POR SU COMPRA!",
         styles["Center2"]))
     buff = io.BytesIO()
 
@@ -2612,7 +2600,7 @@ def print_ticket_old(request, pk=None):  # TICKET PASSENGER OLD
     _dictionary.append(Paragraph(line, styles["Center2"]))
     _dictionary.append(Spacer(-2, -2))
     _dictionary.append(Paragraph(
-        "¡Gracias por viajar con nosotros!",
+        "¡GRACIAS POR SU COMPRA!",
         styles["Center2"]))
     buff = io.BytesIO()
 
