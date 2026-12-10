@@ -20,17 +20,15 @@
 </div>
 {% endif %}
 {% if programmings %}
-<table id="programming-data-grid" class="rv-table table table-hover">
+<table id="programming-data-grid" class="rv-table rv-prog-table table table-hover">
     <thead>
     <tr>
         <th class="noExl"></th>
-        <th>Servicio</th>
         <th>Vehículo</th>
         <th>Conductor</th>
         <th>Sede</th>
-        <th>Salida</th>
-        <th>Hora</th>
-        <th>Llegada</th>
+        <th>Salida / Llegada</th>
+        <th>Hora salida</th>
         <th>Estado</th>
         <th>Manifiesto</th>
         <th>Usuario</th>
@@ -41,7 +39,7 @@
     <tbody>
     {% for p in programmings %}
         <tr class="rv-prog-row rv-prog-{{ p.status|lower }}">
-            <td class="noExl text-center">
+            <td class="noExl text-center rv-prog-actions">
                 {% if p.service_type == 'V' %}
                     <a class="rv-btn-icon" href="{% url 'comercial:passenger_board' p.id %}" title="Emitir pasajes">
                         <i class="fas fa-ticket-alt"></i>
@@ -53,20 +51,21 @@
                     </button>
                 {% endif %}
             </td>
-            <td>
-                <span class="rv-badge rv-badge-service">{{ p.get_service_type_display }}</span>
-            </td>
-            <td><strong>{% if p.truck %}{{ p.truck.license_plate }}{% else %}—{% endif %}</strong></td>
-            <td>
+            <td data-label="Vehículo"><strong>{% if p.truck %}{{ p.truck.license_plate }}{% else %}—{% endif %}</strong></td>
+            <td data-label="Conductor">
                 {{ p.support_pilot|default:"—" }}
             </td>
-            <td class="small">
+            <td data-label="Sede" class="small">
                 {% if p.subsidiary %}{{ p.subsidiary.name }}{% else %}—{% endif %}
             </td>
-            <td>{% if p.departure_date %}{{ p.departure_date|date:"d/m/Y" }}{% else %}—{% endif %}</td>
-            <td>{% if p.truck_exit %}{{ p.truck_exit|date:"H:i" }}{% else %}—{% endif %}</td>
-            <td>{% if p.arrival_date %}{{ p.arrival_date|date:"d/m/Y" }}{% else %}—{% endif %}</td>
-            <td>
+            <td data-label="Salida / Llegada" data-order="{% if p.departure_date %}{{ p.departure_date|date:'Y-m-d' }}{% endif %}">
+                <div class="rv-prog-dates">
+                    <span><i class="fas fa-arrow-up"></i> {% if p.departure_date %}{{ p.departure_date|date:"d/m/Y" }}{% else %}—{% endif %}</span>
+                    <span><i class="fas fa-arrow-down"></i> {% if p.arrival_date %}{{ p.arrival_date|date:"d/m/Y" }}{% else %}—{% endif %}</span>
+                </div>
+            </td>
+            <td data-label="Hora salida">{% if p.truck_exit %}{{ p.truck_exit|date:"H:i" }}{% else %}—{% endif %}</td>
+            <td data-label="Estado">
                 {% if p.status == 'P' %}
                     <span class="rv-badge rv-badge-muted">Programado</span>
                 {% elif p.status == 'R' %}
@@ -79,12 +78,12 @@
                     <span class="rv-badge">{{ p.get_status_display }}</span>
                 {% endif %}
             </td>
-            <td class="small text-muted">
+            <td data-label="Manifiesto" class="small text-muted">
                 {% if p.serial or p.correlative %}{{ p.serial|default_if_none:'' }}{% if p.serial and p.correlative %}-{% endif %}{{ p.correlative|default_if_none:'' }}{% else %}—{% endif %}
             </td>
-            <td class="small">{{ p.creator_name }}</td>
-            <td class="rv-prog-total">S/ {{ p.balance|floatformat:2 }}</td>
-            <td class="noExl text-center">
+            <td data-label="Usuario" class="small">{{ p.creator_name }}</td>
+            <td data-label="Total" class="rv-prog-total">S/ {{ p.balance|floatformat:2 }}</td>
+            <td class="noExl text-center rv-prog-actions">
                 <button type="button" class="rv-btn rv-prog-summary-btn" data-url="{% url 'comercial:programming_trip_summary' p.id %}" title="Resumen del viaje">
                     <i class="fas fa-clipboard-list"></i> Resumen
                 </button>

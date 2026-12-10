@@ -68,6 +68,17 @@
                         <i class="fas fa-search"></i> Buscar
                     </button>
                 </div>
+                <div class="rv-form-group rv-form-group-action">
+                    <label>&nbsp;</label>
+                    <div class="rv-prog-report-btns">
+                        <button type="button" class="rv-btn rv-btn-pdf rv-prog-report" data-url="{% url 'comercial:programming_report_pdf' %}" title="Reporte PDF (A4)">
+                            <i class="fas fa-file-pdf"></i> PDF
+                        </button>
+                        <button type="button" class="rv-btn rv-btn-excel rv-prog-report" data-url="{% url 'comercial:programming_report_excel' %}" title="Reporte Excel">
+                            <i class="fas fa-file-excel"></i> Excel
+                        </button>
+                    </div>
+                </div>
             </div>
         </form>
     </div>
@@ -105,9 +116,9 @@
             return;
         }
         $table.DataTable({
-            order: [[5, 'desc']],
+            order: [[4, 'desc']],
             language: language,
-            pageLength: 15,
+            paging: false,
             autoWidth: false,
             searching: false,
             lengthChange: false,
@@ -196,6 +207,16 @@
         }).fail(function () {
             $('#prog-summary-body').html('<div class="modal-body text-center text-danger py-5">No se pudo cargar el resumen.</div>');
         });
+    });
+
+    $(document).on('click', '.rv-prog-report', function () {
+        const params = new URLSearchParams();
+        $('#search-form').find('select, input[type="date"]').each(function () {
+            if (this.name) {
+                params.append(this.name, $(this).val() || '');
+            }
+        });
+        window.open($(this).data('url') + '?' + params.toString(), '_blank');
     });
 
     $('#search-form').submit(function (event) {

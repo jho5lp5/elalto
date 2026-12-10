@@ -5,6 +5,7 @@ from apps.comercial.route_views import (
     stop_save, stop_delete, route_stops_json, routes_for_subsidiary,
 )
 from apps.comercial.views import *
+from apps.comercial.programming_reports import programming_report_pdf, programming_report_excel
 from apps.comercial.passenger_views import (
     passenger_departures,
     passenger_board,
@@ -59,6 +60,8 @@ urlpatterns = [
     path('new_programming/', new_programming, name='new_programming'),
     path('get_programming_form/', login_required(get_programming_form), name='get_programming_form'),
     path('update_programming/', update_programming, name='update_programming'),
+    path('programming_report/pdf/', login_required(programming_report_pdf), name='programming_report_pdf'),
+    path('programming_report/excel/', login_required(programming_report_excel), name='programming_report_excel'),
     # guide / orders
     path('new_guide/', new_guide, name='new_guide'),
     path('get_guide_document/', login_required(get_guide_document), name='get_guide_document'),

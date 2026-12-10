@@ -711,13 +711,13 @@ def _decorate_programmings(programmings):
         ticket_totals = {
             item['programming_id']: item['total'] or decimal.Decimal('0')
             for item in PassengerTicket.objects.filter(programming_id__in=ids, status='E')
-            .values('programming_id').annotate(total=Sum('price'))
+            .order_by().values('programming_id').annotate(total=Sum('price'))
         }
         retention_totals = {
             item['programming_id']: item['total'] or decimal.Decimal('0')
             for item in ProgrammingDriverCharge.objects.filter(
                 programming_id__in=ids, amount__gt=0,
-            ).exclude(code__in=['P', 'S']).values('programming_id').annotate(total=Sum('amount'))
+            ).exclude(code__in=['P', 'S']).order_by().values('programming_id').annotate(total=Sum('amount'))
         }
     employee_names = _employee_names([row.created_by_id for row in rows if row.created_by_id])
     grouped = {}
