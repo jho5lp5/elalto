@@ -236,6 +236,48 @@ class ElAltoFlowTests(TestCase):
         self.assertEqual(sale.status_code, 400)
         self.assertFalse(PassengerTicket.objects.filter(seat=seat).exists())
 
+    def test_close_requires_at_least_one_sold_seat(self):
+        url = f'/comercial/pasajes/{self.programming.id}/cerrar/'
+        response = self.client.post(url)
+        self.assertEqual(response.status_code, 400)
+        payload = response.json()
+        self.assertFalse(payload['success'])
+        self.assertIn('al menos un asiento', payload['message'])
+        self.programming.refresh_from_db()
+        self.assertEqual(self.programming.status, 'P')
+
+    def test_close_after_selling_a_seat(self):
+        self.client.get(f'/comercial/pasajes/{self.programming.id}/')
+        seat = ProgrammingSeat.objects.filter(programming=self.programming, status='L').first()
+        self.assertIsNotNone(seat)
+        sale = self.client.post(
+            '/comercial/pasajes/vender/',
+            data=json.dumps({
+                'seat_id': seat.id,
+                'passenger_name': 'Maria Quispe',
+                'document_type': '1',
+                'document_number': '45678912',
+                'origin_id': self.origin.id,
+                'destination_name': self.destination.name,
+                'price': '35.00',
+                'payment_method': 'E',
+                'billing': 'B',
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(sale.status_code, 200, sale.content)
+
+        url = f'/comercial/pasajes/{self.programming.id}/cerrar/'
+        response = self.client.post(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['success'])
+        self.programming.refresh_from_db()
+        self.assertEqual(self.programming.status, 'E')
+
+        again = self.client.post(url)
+        self.assertEqual(again.status_code, 200)
+        self.assertTrue(again.json()['success'])
+
     def test_cargo_assignment_does_not_create_guides(self):
         cargo = Programming.objects.create(
             departure_date=date.today(),

@@ -212,9 +212,30 @@
     .rv-pass-hero-sub { font-size: 0.78rem !important; }
     .rv-pass-hero-btn { height: 32px; min-height: 32px; padding: 0 0.65rem !important; font-size: 0.76rem; }
     .rv-pass-hero.rv-pass-hero-has-user {
-        grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: auto auto;
     }
-    .rv-pass-hero-has-user .rv-guide-hero-actions { grid-column: 3; grid-row: 1; width: auto; justify-content: flex-end; }
+    .rv-pass-hero-has-user .rv-guide-hero-text--center {
+        grid-column: 1 / -1;
+        grid-row: 1;
+        width: auto;
+        padding: 0;
+        justify-self: stretch;
+    }
+    .rv-pass-hero-has-user .rv-pass-creator {
+        grid-column: 1;
+        grid-row: 2;
+        justify-self: start;
+        align-self: center;
+    }
+    .rv-pass-hero-has-user .rv-guide-hero-actions {
+        grid-column: 2;
+        grid-row: 2;
+        width: auto;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        row-gap: 0.3rem;
+    }
     .rv-pass-hero .rv-pass-creator { font-size: 0.7rem; }
 
     .rv-pass-sale .rv-pass-card { padding: 0.65rem 0.75rem; }
@@ -277,8 +298,8 @@
     .rv-pass-hero { padding: 0.45rem 0.7rem; }
     .rv-pass-hero h1 { font-size: 1.1rem; }
     .rv-pass-hero-sub { display: none !important; }
-    .rv-pass-hero.rv-pass-hero-has-user { grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr) auto; }
-    .rv-pass-hero-has-user .rv-guide-hero-actions { grid-column: 3; grid-row: 1; width: auto; }
+    .rv-pass-hero.rv-pass-hero-has-user { grid-template-columns: minmax(0, 1fr) auto; }
+    .rv-pass-hero-has-user .rv-guide-hero-actions { grid-column: 2; grid-row: 2; width: auto; }
     .rv-pass-hero-btn { height: 30px; min-height: 30px; padding: 0 0.5rem !important; font-size: 0.72rem; }
     .rv-pass-hero .rv-pass-creator { font-size: 0.68rem; }
 
@@ -308,8 +329,8 @@
     .rv-pass-hero-has-user .rv-pass-creator,
     .rv-pass-hero-has-user .rv-guide-hero-text--center,
     .rv-pass-hero-has-user .rv-guide-hero-actions { grid-column: 1; width: 100%; }
-    .rv-pass-hero-has-user .rv-pass-creator { grid-row: 1; justify-content: center; }
-    .rv-pass-hero-has-user .rv-guide-hero-text--center { grid-row: 2; padding: 0; }
+    .rv-pass-hero-has-user .rv-pass-creator { grid-row: 2; justify-content: center; }
+    .rv-pass-hero-has-user .rv-guide-hero-text--center { grid-row: 1; padding: 0; }
     .rv-pass-hero-has-user .rv-guide-hero-actions { grid-row: 3; justify-content: center; flex-wrap: wrap; }
 }
 

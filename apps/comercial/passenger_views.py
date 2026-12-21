@@ -1,12 +1,13 @@
 """Emisión de pasajes: croquis, asientos y boletos de una programación."""
 import decimal
 import json
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from io import BytesIO
 
 from django.contrib.auth.models import User
 from django.db import transaction
 from django.http import HttpResponse, JsonResponse
+from django.utils import timezone
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_GET, require_POST
 
@@ -1140,6 +1141,17 @@ def passenger_close(request, pk):
     programming = get_object_or_404(Programming, pk=pk)
     if programming.status == 'C':
         return JsonResponse({'success': False, 'message': 'La programación está cancelada.'}, status=400)
+    if programming.status == 'E':
+        return JsonResponse({
+            'success': True,
+            'message': 'La programación ya está cerrada.',
+            'status': 'E',
+        })
+    if not programming.tickets.filter(status='E').exists():
+        return JsonResponse({
+            'success': False,
+            'message': 'Debe vender al menos un asiento antes de cerrar la programación.',
+        }, status=400)
     programming.status = 'E'
     programming.save(update_fields=['status'])
     return JsonResponse({'success': True, 'message': 'Programación cerrada.', 'status': 'E'})
