@@ -27,8 +27,8 @@
         <th>Vehículo</th>
         <th>Conductor</th>
         <th>Sede</th>
-        <th>Salida / Llegada</th>
-        <th>Hora salida</th>
+        <th title="Salida / Llegada">Fechas</th>
+        <th title="Hora de salida">Hr. Sal.</th>
         <th>Estado</th>
         <th>Manifiesto</th>
         <th>Usuario</th>
@@ -85,7 +85,7 @@
             <td data-label="Total" class="rv-prog-total">S/ {{ p.balance|floatformat:2 }}</td>
             <td class="noExl text-center rv-prog-actions">
                 <button type="button" class="rv-btn rv-prog-summary-btn" data-url="{% url 'comercial:programming_trip_summary' p.id %}" title="Resumen del viaje">
-                    <i class="fas fa-clipboard-list"></i> Resumen
+                    <i class="fas fa-clipboard-list"></i><span class="rv-prog-summary-label"> Resumen</span>
                 </button>
             </td>
         </tr>

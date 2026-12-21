@@ -1,0 +1,408 @@
+/* ============================================================
+   El Alto — Ajustes de resolución baja / pantallas compactas
+   Se carga al final de home.html para ganar prioridad sin tocar
+   las reglas base usadas en pantallas grandes.
+   Objetivo: 1025x768, 1366x768 y tablets en horizontal.
+   ============================================================ */
+
+/* ---------- Ajustes generales (hasta 1360px) ---------- */
+@media (max-width: 1360px) {
+    body.rv-body { font-size: 14px; }
+
+    .rv-page { padding: 1rem 1rem 1.5rem; }
+
+    .rv-page-header { margin-bottom: 1rem; gap: 0.6rem; }
+    .rv-page-header h1 { font-size: 1.32rem; }
+    .rv-page-subtitle { font-size: 0.85rem; }
+
+    .rv-btn { min-height: 38px; height: 38px; padding-top: 0; padding-bottom: 0; }
+    .rv-form-control,
+    select.rv-form-control,
+    .rv-form-group .rv-form-control {
+        min-height: 38px;
+        height: 38px;
+        padding-top: 0.35rem;
+        padding-bottom: 0.35rem;
+        font-size: 0.85rem;
+    }
+    .rv-form-group label { margin-bottom: 0.25rem; font-size: 0.8rem; }
+
+    .rv-guide-card { padding: 0.7rem 0.85rem; }
+    .rv-guide-card-head { padding-bottom: 0.45rem; margin-bottom: 0.5rem; }
+    .rv-guide-card-head-title { font-size: 0.85rem; }
+
+    .rv-table { font-size: 0.82rem; }
+    .rv-table th,
+    .rv-table td { padding: 0.45rem 0.5rem; }
+
+    /* El menú horizontal ocupa menos alto para dejar más área útil */
+    .rv-header .rv-header-inner { padding-top: 0.4rem; padding-bottom: 0.4rem; }
+    .rv-header .logo-link img { width: 46px; height: 46px; }
+}
+
+/* ---------- Programación de viajes (≤1360px) ---------- */
+@media (max-width: 1360px) {
+    .rv-prog-toolbar { margin-bottom: 0.75rem; }
+    .rv-prog-toolbar .rv-form-grid { gap: 0.55rem 0.65rem; }
+    .rv-prog-toolbar .rv-form-grid-4 {
+        grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+    }
+    .rv-prog-toolbar .rv-form-group-action { min-width: 120px; }
+
+    .rv-prog-balances {
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 0.55rem;
+        margin-bottom: 0.75rem;
+    }
+    .rv-prog-balance-card { padding: 0.6rem 0.75rem; }
+    .rv-prog-balance-card strong { font-size: 0.92rem; }
+    .rv-prog-balance-card-total strong { font-size: 1.05rem; }
+    .rv-prog-balance-meta { margin-top: 0.35rem; }
+
+    /* Tabla compacta real: cabe completa, sin scroll horizontal */
+    #programmings.rv-table-wrap { overflow-x: hidden; }
+    #programmings .rv-form-section { min-width: 0; }
+    #programming-data-grid {
+        min-width: 0 !important;
+        width: 100% !important;
+        max-width: 100%;
+        table-layout: fixed;
+        font-size: 0.72rem;
+    }
+    #programming-data-grid th,
+    #programming-data-grid td {
+        white-space: normal;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+        vertical-align: middle;
+        padding: 0.35rem 0.3rem;
+        line-height: 1.2;
+    }
+    #programming-data-grid thead { display: table-header-group; }
+    #programming-data-grid thead th {
+        font-size: 0.62rem;
+        letter-spacing: 0;
+        text-align: center;
+        padding: 0.35rem 0.25rem;
+    }
+    /* Anchos fijos para que la tabla nunca desborde */
+    #programming-data-grid th:nth-child(1), #programming-data-grid td:nth-child(1) { width: 7%; }
+    #programming-data-grid th:nth-child(2), #programming-data-grid td:nth-child(2) { width: 9%; }
+    #programming-data-grid th:nth-child(3), #programming-data-grid td:nth-child(3) { width: 13%; }
+    #programming-data-grid th:nth-child(4), #programming-data-grid td:nth-child(4) { width: 8%; }
+    #programming-data-grid th:nth-child(5), #programming-data-grid td:nth-child(5) { width: 15%; }
+    #programming-data-grid th:nth-child(6), #programming-data-grid td:nth-child(6) { width: 6%; }
+    #programming-data-grid th:nth-child(7), #programming-data-grid td:nth-child(7) { width: 11%; }
+    #programming-data-grid th:nth-child(8), #programming-data-grid td:nth-child(8) { width: 9%; }
+    #programming-data-grid th:nth-child(9), #programming-data-grid td:nth-child(9) { width: 10%; }
+    #programming-data-grid th:nth-child(10), #programming-data-grid td:nth-child(10) { width: 7%; }
+    #programming-data-grid th:nth-child(11), #programming-data-grid td:nth-child(11) { width: 5%; }
+    /* Sin iconos de ordenamiento (DataTables va con ordering:false) */
+    #programming-data-grid thead th.sorting,
+    #programming-data-grid thead th.sorting_asc,
+    #programming-data-grid thead th.sorting_desc {
+        background-image: none !important;
+        padding-right: 0.25rem !important;
+    }
+    #programming-data-grid thead th::before,
+    #programming-data-grid thead th::after { display: none !important; }
+    #programming-data-grid tbody tr:hover td { background: #f8fbff; }
+    #programming-data-grid .rv-prog-actions { white-space: nowrap; }
+    #programming-data-grid .rv-btn-icon { width: 26px; height: 26px; }
+    #programming-data-grid .rv-prog-dates { gap: 0.05rem; line-height: 1.1; }
+    #programming-data-grid .rv-prog-dates span { font-size: 0.72rem; }
+    #programming-data-grid .rv-prog-summary-btn { padding: 0.25rem 0.35rem; font-size: 0.7rem; }
+    #programming-data-grid .rv-prog-summary-btn .rv-prog-summary-label { display: none; }
+    #programming-data-grid .rv-badge { font-size: 0.62rem; padding: 0.1rem 0.3rem; }
+    /* DataTables crea filas Bootstrap con márgenes negativos que sobresalen 15px */
+    #programmings .dataTables_wrapper { overflow: visible; max-width: 100%; }
+    #programmings .dataTables_wrapper > .row { margin-left: 0; margin-right: 0; width: 100%; }
+    #programmings .dataTables_wrapper > .row > [class*="col-"] { padding-left: 0; padding-right: 0; }
+    #programmings .dataTables_wrapper .dataTables_length,
+    #programmings .dataTables_wrapper .dataTables_filter,
+    #programmings .dataTables_wrapper .dataTables_info,
+    #programmings .dataTables_wrapper .dataTables_paginate { display: none !important; }
+}
+
+/* ---------- Emisión de encomiendas / new_guide (≤1360px) ---------- */
+@media (max-width: 1360px) {
+    .rv-guide-page { padding: 0.8rem 1rem 1.25rem; }
+    .rv-guide-hero {
+        margin-bottom: 0.75rem;
+        padding: 0.6rem 1rem;
+        border-radius: 10px;
+    }
+    .rv-guide-hero h1 { font-size: 1.25rem; }
+    .rv-guide-hero p { font-size: 0.8rem; }
+    .rv-guide-card { padding: 0.7rem 0.85rem; }
+    .rv-guide-card-head { padding-bottom: 0.45rem; margin-bottom: 0.55rem; }
+    .rv-guide-service-e .rv-form-group label { font-size: 0.74rem; margin-bottom: 0.2rem; }
+    .rv-guide-service-e .rv-form-control,
+    .rv-guide-service-e select.rv-form-control {
+        min-height: 34px;
+        padding: 0.3rem 0.55rem;
+        font-size: 0.82rem;
+    }
+    .rv-guide-service-e .rv-guide-e-top {
+        grid-template-columns: minmax(230px, 0.85fr) minmax(0, 2.15fr);
+        gap: 0.6rem;
+        margin-bottom: 0.6rem;
+    }
+    .rv-guide-service-e .rv-guide-e-doc-fields,
+    .rv-guide-service-e .rv-guide-e-dates { gap: 0.4rem 0.55rem; }
+    .rv-guide-service-e .rv-guide-e-route-grid { gap: 0.4rem 0.55rem; }
+    .rv-guide-service-e .rv-guide-e-party-row {
+        grid-template-columns:
+            minmax(88px, 8fr)
+            minmax(150px, 16fr)
+            minmax(0, 47fr)
+            minmax(105px, 9fr)
+            auto;
+        gap: 0.4rem 0.5rem;
+    }
+    .rv-guide-service-e .rv-guide-e-detail-compose {
+        grid-template-columns:
+            62px
+            minmax(84px, 100px)
+            minmax(0, 1fr)
+            minmax(80px, 92px)
+            minmax(95px, 115px)
+            minmax(95px, 115px)
+            auto;
+        gap: 0.4rem 0.5rem;
+        padding: 0.55rem;
+        margin-bottom: 0.55rem;
+    }
+    .rv-guide-service-e .rv-guide-e-detail-add .rv-btn { min-height: 34px; }
+    .rv-guide-service-e .rv-guide-e-footer { padding-top: 0.6rem; }
+}
+
+@media (max-width: 1024px) {
+    .rv-guide-page { padding: 0.7rem 0.75rem 1rem; }
+    .rv-guide-service-e .rv-guide-e-top { grid-template-columns: 1fr; }
+    .rv-guide-service-e .rv-guide-e-detail-compose {
+        grid-template-columns: 58px 92px minmax(0, 1fr) 84px 100px 100px auto;
+        gap: 0.35rem 0.45rem;
+    }
+    .rv-guide-service-e .rv-guide-e-party-row {
+        grid-template-columns: minmax(84px, 8fr) minmax(140px, 16fr) minmax(0, 44fr) minmax(100px, 10fr) auto;
+    }
+}
+
+/* Menos altura del hero en pantallas anchas pero bajas (p. ej. 1366×720) */
+@media (max-height: 800px) and (min-width: 769px) {
+    .rv-guide-hero { padding: 0.4rem 1rem; margin-bottom: 0.6rem; }
+    .rv-guide-hero h1 { font-size: 1.15rem; }
+    .rv-guide-hero p { font-size: 0.75rem; }
+}
+
+/* ---------- Emisión de pasajes (≤1360px) ---------- */
+@media (max-width: 1360px) {
+    .rv-pass-sale-grid {
+        grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+        gap: 0.65rem;
+        max-width: 100%;
+    }
+    .rv-pass-sale-main,
+    .rv-pass-sale-side { min-width: 0; }
+    .rv-pass-side-grid { gap: 0.75rem; }
+
+    .rv-pass-hero { padding: 0.6rem 0.85rem; gap: 0.4rem 0.7rem; }
+    .rv-pass-hero h1 { font-size: 1.2rem; }
+    .rv-pass-hero-sub { font-size: 0.78rem !important; }
+    .rv-pass-hero-btn { height: 32px; min-height: 32px; padding: 0 0.65rem !important; font-size: 0.76rem; }
+    .rv-pass-hero.rv-pass-hero-has-user {
+        grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr) auto;
+    }
+    .rv-pass-hero-has-user .rv-guide-hero-actions { grid-column: 3; grid-row: 1; width: auto; justify-content: flex-end; }
+    .rv-pass-hero .rv-pass-creator { font-size: 0.7rem; }
+
+    .rv-pass-sale .rv-pass-card { padding: 0.65rem 0.75rem; }
+    .rv-pass-sale .rv-pass-croquis-card { padding: 0.7rem 0.75rem 0.8rem; }
+    .rv-pass-sale .rv-guide-card-head { row-gap: 0.25rem; }
+    .rv-pass-card-hint { font-size: 0.65rem; }
+
+    .rv-pass-doc-inline { grid-template-columns: minmax(150px, 1.15fr) minmax(64px, 0.5fr) minmax(84px, 0.6fr); gap: 0.4rem 0.5rem; }
+    .rv-pass-billing { min-height: 32px; }
+    .rv-pass-billing-opt { min-height: 28px; font-size: 0.78rem; padding: 0 0.35rem; }
+    .rv-pass-billing-opt i { font-size: 0.72rem; }
+    .rv-pass-doc-row { grid-template-columns: minmax(130px, 0.8fr) minmax(0, 1.2fr); }
+    .rv-pass-fields { gap: 0.4rem 0.55rem; }
+
+    .rv-pass-journey-banner { grid-template-columns: minmax(0, 1.2fr) repeat(3, minmax(0, 0.8fr)); gap: 0.45rem; padding: 0.55rem 0.65rem; }
+    .rv-pass-programming-card .rv-pass-journey-banner { grid-template-columns: 1fr 1fr; gap: 0.4rem 0.6rem; }
+    .rv-pass-journey-banner strong { font-size: 0.85rem; }
+
+    .rv-pass-sale .rv-pass-actions { grid-template-columns: 1.2fr 1fr 1fr; margin-top: 0.5rem; }
+    .rv-pass-sale .rv-pass-actions .rv-btn { height: 36px; min-height: 36px; font-size: 0.78rem; }
+    .rv-pass-sale .rv-doc-search-btn { width: 38px; }
+
+    .rv-pass-sale .rv-pass-seat,
+    .rv-pass-sale .rv-pass-gap { min-height: clamp(52px, 7.5vh, 78px); }
+    .rv-pass-sale .rv-pass-seat { font-size: clamp(1rem, 2.2vh, 1.4rem); }
+    .rv-pass-sale .rv-pass-cabin { padding: 0.7rem 0.6rem 0.85rem; }
+    .rv-pass-sale .rv-pass-windshield { height: 26px; margin-bottom: 0.55rem; }
+    .rv-pass-legend { gap: 0.6rem; font-size: 0.72rem; }
+    .rv-pass-chip { min-height: 24px; padding: 0.1rem 0.45rem; font-size: 0.7rem; }
+
+    .rv-pass-expenses { padding: 0.6rem 0.7rem 0.7rem; }
+    .rv-pass-expense-headrow,
+    .rv-pass-expense-row { grid-template-columns: minmax(0, 1.5fr) 6.4rem 7.2rem 1.8rem; gap: 0.35rem; }
+    .rv-pass-expenses-foot .rv-btn { height: 28px; min-height: 28px; font-size: 0.72rem; }
+    .rv-pass-liq-board { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.5rem; }
+    .rv-pass-liq-method-head { padding: 0.5rem 0.6rem; }
+    .rv-pass-liq-method-head strong { font-size: 0.85rem; }
+
+    .rv-pass-issued-card .rv-guide-card-head { padding: 0.65rem 0.8rem 0.55rem; }
+    .rv-pass-issued-table { font-size: 0.8rem; }
+    .rv-pass-issued-table thead th { padding: 0.5rem 0.65rem; font-size: 0.65rem; }
+    .rv-pass-issued-table td { padding: 0.5rem 0.65rem; }
+    .rv-pass-issued-btn { height: 30px; min-height: 30px; padding: 0 0.55rem; font-size: 0.72rem; }
+    .rv-pass-issued-pax { max-width: 120px; }
+
+    .rv-pass-trip-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0.7rem; }
+    .rv-pass-trip-card { padding: 0.75rem 0.85rem; gap: 0.4rem; }
+}
+
+/* ---------- Breakpoint crítico: 1024px y menos ---------- */
+@media (max-width: 1024px) {
+    .rv-page { padding: 0.85rem 0.85rem 1.25rem; }
+
+    /* El menú de escritorio ya se oculta en Bootstrap en <992px;
+       entre 992 y 1024 lo compactamos para ganar ancho y alto. */
+    .rv-header .rv-nav > li > a { padding: 0.4rem 0.5rem; font-size: 0.78rem; }
+    .rv-header .rv-nav > li > a i { display: none; }
+
+    .rv-pass-sale-grid { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 0.55rem; }
+    .rv-pass-hero { padding: 0.45rem 0.7rem; }
+    .rv-pass-hero h1 { font-size: 1.1rem; }
+    .rv-pass-hero-sub { display: none !important; }
+    .rv-pass-hero.rv-pass-hero-has-user { grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr) auto; }
+    .rv-pass-hero-has-user .rv-guide-hero-actions { grid-column: 3; grid-row: 1; width: auto; }
+    .rv-pass-hero-btn { height: 30px; min-height: 30px; padding: 0 0.5rem !important; font-size: 0.72rem; }
+    .rv-pass-hero .rv-pass-creator { font-size: 0.68rem; }
+
+    .rv-pass-programming-card .rv-pass-journey-banner { grid-template-columns: 1fr 1fr; }
+    .rv-pass-journey-banner { grid-template-columns: 1fr 1fr; }
+    .rv-pass-doc-inline { grid-template-columns: 1fr 1fr; }
+    .rv-pass-billing-group { grid-column: 1 / -1; }
+    .rv-pass-doc-row { grid-template-columns: 1fr 1.4fr; }
+    .rv-pass-fields { grid-template-columns: 1fr 1fr; }
+    .rv-pass-billing-fields { grid-template-columns: 1fr 1fr; }
+
+    .rv-pass-expenses-head { flex-wrap: wrap; }
+    .rv-pass-expenses-head p { flex-basis: 100%; }
+    .rv-pass-expense-headrow,
+    .rv-pass-expense-row { grid-template-columns: minmax(0, 1.4fr) 6rem 7rem 1.8rem; }
+
+    .rv-pass-issued-table { min-width: 680px; }
+    .rv-pass-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+    .rv-prog-toolbar .rv-form-grid-4 { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+}
+
+/* Con el menú móvil activo (<992px) sí apilamos para no comprimir demasiado */
+@media (max-width: 991px) {
+    .rv-pass-sale-grid { grid-template-columns: 1fr; gap: 0.7rem; }
+    .rv-pass-hero.rv-pass-hero-has-user { grid-template-columns: 1fr; }
+    .rv-pass-hero-has-user .rv-pass-creator,
+    .rv-pass-hero-has-user .rv-guide-hero-text--center,
+    .rv-pass-hero-has-user .rv-guide-hero-actions { grid-column: 1; width: 100%; }
+    .rv-pass-hero-has-user .rv-pass-creator { grid-row: 1; justify-content: center; }
+    .rv-pass-hero-has-user .rv-guide-hero-text--center { grid-row: 2; padding: 0; }
+    .rv-pass-hero-has-user .rv-guide-hero-actions { grid-row: 3; justify-content: center; flex-wrap: wrap; }
+}
+
+/* El archivo base convierte esta tabla en tarjetas a ≤860px; lo revertimos */
+@media (max-width: 860px) {
+    #programming-data-grid,
+    #programming-data-grid tbody,
+    #programming-data-grid tr,
+    #programming-data-grid td { display: table; width: auto; }
+    #programming-data-grid { display: table; min-width: 0 !important; font-size: 0.68rem; }
+    #programming-data-grid thead { display: table-header-group; }
+    #programming-data-grid tbody { display: table-row-group; }
+    #programming-data-grid tr { display: table-row; margin: 0; padding: 0; border: 0; }
+    #programming-data-grid td {
+        display: table-cell;
+        justify-content: initial;
+        align-items: initial;
+        gap: initial;
+        padding: 0.3rem 0.2rem;
+        border: 0;
+        border-bottom: 1px solid #eef2f6;
+        text-align: left;
+    }
+    #programming-data-grid td[data-label]::before { content: none; }
+    #programming-data-grid .rv-prog-dates { flex-direction: column; align-items: flex-start; }
+    #programming-data-grid .rv-btn-icon { width: 22px; height: 22px; }
+    #programmings.rv-table-wrap { overflow-x: hidden; }
+}
+
+/* ---------- Tablets / pantallas Very compact (≤768px) ---------- */
+@media (max-width: 768px) {
+    .rv-page { padding: 0.75rem 0.65rem 1rem; }
+    .rv-page-header { flex-direction: column; align-items: stretch; }
+    .rv-page-header .rv-btn { width: 100%; }
+    .rv-page-header h1 { font-size: 1.2rem; }
+
+    .rv-prog-toolbar .rv-form-grid,
+    .rv-prog-toolbar .rv-form-grid-4 { grid-template-columns: 1fr 1fr; }
+    .rv-prog-toolbar .rv-form-group-action { min-width: 0; }
+    .rv-prog-balance-card { padding: 0.55rem 0.65rem; }
+
+    .rv-pass-hero { padding: 0.55rem 0.65rem; }
+    .rv-pass-hero h1 { font-size: 1.1rem; }
+    .rv-pass-hero-btn { padding: 0 0.5rem !important; font-size: 0.72rem; }
+    .rv-pass-doc-inline,
+    .rv-pass-doc-row,
+    .rv-pass-fields,
+    .rv-pass-billing-fields,
+    .rv-pass-journey-banner,
+    .rv-pass-programming-card .rv-pass-journey-banner { grid-template-columns: 1fr; }
+    .rv-pass-sale .rv-pass-actions { grid-template-columns: 1fr; }
+    .rv-pass-sale .rv-pass-actions .rv-btn { height: 38px; min-height: 38px; }
+
+    .rv-pass-expense-headrow { display: none; }
+    .rv-pass-expense-row {
+        grid-template-columns: minmax(0, 1fr) 1.8rem;
+        grid-template-areas:
+            "concept remove"
+            "amount payment";
+        gap: 0.35rem 0.45rem;
+        padding: 0.45rem 0;
+    }
+    .rv-pass-expense-concept,
+    .rv-pass-expense-row > [data-concept] { grid-area: concept; }
+    .rv-pass-expense-amount { grid-area: amount; }
+    .rv-pass-expense-row > [data-payment] { grid-area: payment; }
+    .rv-pass-expense-remove,
+    .rv-pass-expense-slot { grid-area: remove; justify-self: end; }
+
+    .rv-pass-issued-table { min-width: 620px; }
+    .rv-pass-issued-pax { max-width: 100px; }
+    .rv-pass-trip-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 576px) {
+    .rv-prog-toolbar .rv-form-grid,
+    .rv-prog-toolbar .rv-form-grid-4 { grid-template-columns: 1fr; }
+    .rv-prog-balances { grid-template-columns: 1fr 1fr; }
+    .rv-prog-report-btns .rv-btn { font-size: 0.72rem; padding: 0 0.4rem; }
+    .rv-pass-hero-actions .rv-btn { flex: 1 1 auto; }
+    .rv-pass-liq-board { grid-template-columns: 1fr; }
+    .rv-pass-expenses-foot { flex-wrap: wrap; }
+    .rv-pass-expenses-foot .rv-btn { flex: 1 1 auto; }
+}
+
+/* ---------- Pantallas bajas en altura (768px o menos) ---------- */
+@media (max-height: 800px) and (min-width: 769px) {
+    .rv-pass-sale .rv-pass-seat,
+    .rv-pass-sale .rv-pass-gap { min-height: clamp(46px, 6.5vh, 64px); }
+    .rv-pass-sale .rv-pass-seat { font-size: clamp(0.95rem, 1.9vh, 1.25rem); }
+    .rv-pass-sale .rv-pass-cabin { padding: 0.55rem 0.5rem 0.65rem; }
+    .rv-pass-sale .rv-pass-windshield { height: 22px; margin-bottom: 0.45rem; }
+    .rv-pass-sale .rv-pass-legend { margin-top: 0.5rem; padding-top: 0.4rem; }
+    .rv-pass-sale .rv-pass-seatbar { padding: 0.4rem 0.6rem; margin-bottom: 0.5rem; }
+    .rv-pass-sale .rv-pass-seatbar b { font-size: 1.2rem; }
+}

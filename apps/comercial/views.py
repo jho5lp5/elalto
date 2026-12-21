@@ -791,6 +791,13 @@ def new_guide(request):
         company_user_obj.save()
 
     document_types = DocumentType.objects.all()
+    units_set = Unit.objects.filter(is_enabled=True).order_by('id')
+    default_unit = units_set.filter(
+        Q(description__icontains='unidad') | Q(name__icontains='unidad')
+    ).first() or units_set.first()
+    destination_subsidiaries = Subsidiary.objects.all().order_by('id')
+    if subsidiary_obj is not None:
+        destination_subsidiaries = destination_subsidiaries.exclude(pk=subsidiary_obj.pk)
     mydate = datetime.now()
     formatdate = mydate.strftime("%Y-%m-%d")
     formattime = mydate.strftime("%H:%M")
@@ -819,6 +826,7 @@ def new_guide(request):
     return render(request, 'comercial/guide.html', {
         'document_types': document_types,
         'subsidiaries': Subsidiary.objects.all().order_by('id'),
+        'destination_subsidiaries': destination_subsidiaries,
         'subsidiary_origin': subsidiary_obj,
         'choices_type_payments': Order._meta.get_field('way_to_pay').choices,
         'choices_payment_methods': PAYMENT_METHOD_CHOICES,
@@ -832,7 +840,8 @@ def new_guide(request):
         'service_type': service_type,
         'service_docs': service_docs,
         'service_docs_json': json.dumps(service_docs),
-        'units': Unit.objects.filter(is_enabled=True).order_by('id'),
+        'units': units_set,
+        'default_unit': default_unit,
         'delivery_destinations': delivery_destinations,
     })
 

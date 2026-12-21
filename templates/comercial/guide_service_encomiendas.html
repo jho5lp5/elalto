@@ -118,7 +118,7 @@
                         <i class="fas fa-map-marker-alt rv-e-input-icon"></i>
                         <select id="e_subsidiary_destiny" class="rv-form-control rv-e-input-pad">
                             <option value="0">Seleccione...</option>
-                            {% for s in subsidiaries %}
+                            {% for s in destination_subsidiaries %}
                                 <option value="{{ s.id }}">{{ s.name }}</option>
                             {% endfor %}
                         </select>
@@ -277,10 +277,9 @@
             </div>
             <div class="rv-form-group rv-guide-e-detail-unit rv-form-group-required">
                 <label for="e_detail_unit">Unidad</label>
-                <select id="e_detail_unit" class="rv-form-control">
-                    <option value="" selected disabled>Escoja</option>
+                <select id="e_detail_unit" class="rv-form-control" data-default="{{ default_unit.id|default:'' }}">
                     {% for u in units %}
-                        <option value="{{ u.id }}">
+                        <option value="{{ u.id }}" {% if default_unit and u.id == default_unit.id %}selected{% endif %}>
                             {{ u.description|default:u.name }}
                         </option>
                     {% endfor %}
@@ -293,7 +292,7 @@
                     <input type="text" id="e_detail_desc" class="rv-form-control rv-e-input-pad text-uppercase" placeholder="Ej. DOCUMENTOS, CAJA, ELECTRODOMÉSTICO">
                 </div>
             </div>
-            <div class="rv-form-group rv-guide-e-detail-weight rv-form-group-required">
+            <div class="rv-form-group rv-guide-e-detail-weight">
                 <label for="e_detail_weight">Peso (kg)</label>
                 <input type="number" id="e_detail_weight" class="rv-form-control text-center" min="0" step="0.01" placeholder="0.00">
             </div>

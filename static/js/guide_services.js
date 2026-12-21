@@ -454,6 +454,10 @@ var GuideServices = (function ($) {
         applyDocMaxLength($('.e-addressee-row:first').find('.e-nro-document-addressee'), '01');
         $('#e_details_body').empty();
         $('#e_detail_desc, #e_detail_price, #e_detail_amount, #e_detail_weight').val('');
+        var unitDefault = $('#e_detail_unit').data('default');
+        if (unitDefault) {
+            $('#e_detail_unit').val(String(unitDefault));
+        }
         $('#e_detail_qty').val('1');
         $('#e_observation').val('');
         recalcEncomiendaTotals();
@@ -799,7 +803,7 @@ var GuideServices = (function ($) {
         var qty = parseFloat($('#e_detail_qty').val()) || 0;
         var desc = ($('#e_detail_desc').val() || '').trim();
         var weightRaw = ($('#e_detail_weight').val() || '').trim();
-        var weight = weightRaw === '' ? null : parseFloat(weightRaw);
+        var weight = weightRaw === '' ? 0 : parseFloat(weightRaw);
         var price = parseFloat($('#e_detail_price').val()) || 0;
         var amount = parseFloat($('#e_detail_amount').val()) || 0;
         if (!desc) { toastr.warning('Ingrese descripción'); return; }
@@ -809,8 +813,8 @@ var GuideServices = (function ($) {
             $('#e_detail_unit').focus();
             return;
         }
-        if (weight === null || isNaN(weight) || weight <= 0) {
-            toastr.warning('Ingrese el peso del ítem');
+        if (isNaN(weight) || weight < 0) {
+            toastr.warning('Peso inválido');
             $('#e_detail_weight').focus();
             return;
         }
@@ -1015,9 +1019,6 @@ var GuideServices = (function ($) {
                 }
             });
             if (!addresseeDocsOk) return false;
-            var phoneOk = false;
-            $('.e-phone-addressee').each(function () { if ($(this).val()) phoneOk = true; });
-            if (!phoneOk) { toastr.warning('Ingrese teléfono del destinatario'); return false; }
             if ($('#e_way_to_pay').val() === 'C' && !$('#e_payment_method').val()) {
                 toastr.warning('Seleccione el tipo de pago'); return false;
             }
