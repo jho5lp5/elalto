@@ -11,8 +11,8 @@ from .models import *
 from apps.users.document_types import RUC_DOCUMENT_TYPE_IDS
 from apps.users.user_helpers import get_subsidiary_by_user
 
-GRAPHQL_URL = "https://ng.tuf4ctur4.net.pe/graphql"
-# GRAPHQL_URL = "http://192.168.1.80:9050/graphql"
+# GRAPHQL_URL = "https://ng.tuf4ctur4.net.pe/graphql"
+GRAPHQL_URL = "http://192.168.1.80:9050/graphql"
 
 # ---------------------------------------------------------------------------
 # MODO PRUEBA LOCAL (no envía a 4FACT)

@@ -813,6 +813,19 @@ class ElAltoFlowTests(TestCase):
         self.assertEqual(SubsidiarySerial.objects.get(serial='BB01').correlative, 0)
         self.assertEqual(SubsidiarySerial.objects.get(serial='BB01').serial, 'BB01')
 
+    def test_cutover_points_graphql_to_production_facturador(self):
+        from apps.comercial.management.commands.corte_produccion_2027 import Command
+
+        source = (
+            '# GRAPHQL_URL = "https://ng.tuf4ctur4.net.pe/graphql"\n'
+            'GRAPHQL_URL = "http://192.168.1.80:9050/graphql"\n'
+            'FACT_DRY_RUN = True\n'
+        )
+        updated = Command()._point_to_production_facturador(source)
+        self.assertIn('GRAPHQL_URL = "https://ng.tuf4ctur4.net.pe/graphql"', updated)
+        self.assertIn('# GRAPHQL_URL = "http://192.168.1.80:9050/graphql"', updated)
+        self.assertNotIn('\nGRAPHQL_URL = "http://192.168.1.80:9050/graphql"', updated)
+
 
 def _pdf_unescape(value):
     def repl(match):

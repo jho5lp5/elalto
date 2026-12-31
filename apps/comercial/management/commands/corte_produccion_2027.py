@@ -44,6 +44,8 @@ from apps.users.models import Company, Subsidiary, SubsidiarySerial
 
 CUTOVER_DATE = date(2027, 1, 1)
 FACT_FILE = Path(settings.BASE_DIR) / 'apps' / 'sales' / 'api_FACT.py'
+FACT_PROD_URL = 'https://ng.tuf4ctur4.net.pe/graphql'
+FACT_LOCAL_URL = 'http://192.168.1.80:9050/graphql'
 KEEP_MODELS = (
     Company,
     Subsidiary,
@@ -71,7 +73,7 @@ class Command(BaseCommand):
         parser.add_argument(
             '--activar-produccion',
             action='store_true',
-            help='Cambia FACT_DRY_RUN a False después de limpiar.',
+            help='Cambia FACT_DRY_RUN a False y apunta GRAPHQL_URL al facturador de producción.',
         )
         parser.add_argument(
             '--ahora',
@@ -131,7 +133,9 @@ class Command(BaseCommand):
 
         if options['activar_produccion']:
             self._enable_production()
-            self.stdout.write(self.style.SUCCESS('FACT_DRY_RUN quedó en False. El sistema envía al facturador.'))
+            self.stdout.write(self.style.SUCCESS(
+                f'Producción activa: FACT_DRY_RUN = False y GRAPHQL_URL = {FACT_PROD_URL}'
+            ))
 
         self.stdout.write(self.style.SUCCESS('Corte de producción 2027 completado. Correlativos en cero.'))
 
@@ -250,15 +254,40 @@ class Command(BaseCommand):
 
     def _enable_production(self):
         text = FACT_FILE.read_text(encoding='utf-8')
-        if re.search(r'^FACT_DRY_RUN = False\s*$', text, re.M):
-            return
-        updated, replaced = re.subn(
-            r'^FACT_DRY_RUN = True\s*$',
-            'FACT_DRY_RUN = False',
+        text = self._point_to_production_facturador(text)
+        if not re.search(r'^FACT_DRY_RUN = False\s*$', text, re.M):
+            text, replaced = re.subn(
+                r'^FACT_DRY_RUN = True\s*$',
+                'FACT_DRY_RUN = False',
+                text,
+                count=1,
+                flags=re.M,
+            )
+            if replaced != 1:
+                raise CommandError('No se encontró FACT_DRY_RUN = True en api_FACT.py.')
+        FACT_FILE.write_text(text, encoding='utf-8')
+
+    def _point_to_production_facturador(self, text):
+        prod_line = f'GRAPHQL_URL = "{FACT_PROD_URL}"'
+        local_line = f'GRAPHQL_URL = "{FACT_LOCAL_URL}"'
+        if re.search(rf'^{re.escape(prod_line)}\s*$', text, re.M):
+            return text
+        if not re.search(rf'^{re.escape(local_line)}\s*$', text, re.M):
+            raise CommandError('No se encontró GRAPHQL_URL local en api_FACT.py.')
+        text = re.sub(
+            rf'^# {re.escape(prod_line)}\s*$',
+            prod_line,
             text,
             count=1,
             flags=re.M,
         )
-        if replaced != 1:
-            raise CommandError('No se encontró FACT_DRY_RUN = True en api_FACT.py.')
-        FACT_FILE.write_text(updated, encoding='utf-8')
+        text = re.sub(
+            rf'^{re.escape(local_line)}\s*$',
+            f'# {local_line}',
+            text,
+            count=1,
+            flags=re.M,
+        )
+        if not re.search(rf'^{re.escape(prod_line)}\s*$', text, re.M):
+            raise CommandError('No se pudo apuntar GRAPHQL_URL al facturador de producción.')
+        return text
