@@ -366,9 +366,12 @@ def _parse_truck_exit(departure_date, truck_exit_time):
     date_str = (departure_date or '').strip() or datetime.now().strftime('%Y-%m-%d')
     for fmt in ('%Y-%m-%d %H:%M', '%Y-%m-%d %H:%M:%S'):
         try:
-            return datetime.strptime(f'{date_str} {time_str}', fmt)
+            moment = datetime.strptime(f'{date_str} {time_str}', fmt)
         except ValueError:
             continue
+        if timezone.is_naive(moment):
+            moment = timezone.make_aware(moment, timezone.get_current_timezone())
+        return moment
     return None
 
 
@@ -452,6 +455,7 @@ def new_programming(request):
             'support_pilot': pilot_obj.full_name,
             'support_copilot': copilot_name or None,
             'truck_exit': _parse_truck_exit(departure_date, truck_exit_time),
+            'exit_time_manual': bool((truck_exit_time or '').strip()),
             'observation': observation,
             'created_by': user_obj,
         }
@@ -627,6 +631,7 @@ def update_programming(request):
                 request.POST.get('daily_quota'), programming_obj.daily_quota or decimal.Decimal('30.00'),
             )
         programming_obj.truck_exit = _parse_truck_exit(departure_date, truck_exit_time)
+        programming_obj.exit_time_manual = programming_obj.truck_exit is not None
         programming_obj.observation = observation
         route_id_upd = request.POST.get('route', '')
         if route_id_upd:

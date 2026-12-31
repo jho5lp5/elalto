@@ -16,3 +16,7 @@ venv/
 elaltoenv/
 .venv/
 env/
+
+# Respaldos y bitácoras del corte a producción
+/backups/
+/logs/

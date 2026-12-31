@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}Emisión de pasajes — El Alto{% endblock %}
 {% block body %}
-<link rel="stylesheet" href="{% static 'css/elalto-passenger.css' %}?v=camana27">
+<link rel="stylesheet" href="{% static 'css/elalto-passenger.css' %}?v=camana28">
 <div class="rv-page rv-guide-page rv-guide-service rv-guide-service-e rv-pass rv-pass-sale{% if programming.status == 'E' %} is-closed{% endif %}" id="ea-board"
      data-sell="{% url 'comercial:passenger_sell' %}"
      data-reserve="{% url 'comercial:passenger_reserve' %}"
@@ -16,7 +16,8 @@
      data-summary="{% url 'comercial:programming_trip_summary' programming.id %}"
      data-status="{{ programming.status }}"
      data-exit-saved="{% if programming.truck_exit %}1{% else %}0{% endif %}"
-     data-exit-manual="{% if programming.exit_time_manual %}1{% else %}0{% endif %}"
+     data-exit-manual="{% if programming.truck_exit %}1{% else %}0{% endif %}"
+     data-cash-open="{% if cash_open %}1{% else %}0{% endif %}"
      data-csrf="{{ csrf_token }}">
 
     <header class="rv-guide-hero rv-pass-hero{% if programming_creator %} rv-pass-hero-has-user{% endif %}">
@@ -245,6 +246,12 @@
                         </div>
                     </div>
                 </div>
+                {% if not cash_open and programming.status != 'E' %}
+                <p class="rv-pass-cash-closed" role="alert">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <span>{{ cash_closed_message }} <a href="{% url 'accounting:get_cash_control_list' %}">Ir a caja</a></span>
+                </p>
+                {% endif %}
                 <div class="rv-pass-actions">
                     <button type="submit" class="rv-btn rv-btn-primary" id="ea-sell" disabled>
                         <i class="fas fa-ticket-alt"></i> Emitir pasaje
@@ -324,8 +331,8 @@
                             <div class="rv-pass-exit">
                                 <strong>{{ programming.departure_date|date:"d/m/Y" }}</strong>
                                 <span class="rv-pass-exit-clock">
-                                    <input id="ea-exit-time" type="time" lang="en-US" step="60" value="{% if programming.truck_exit and programming.status == 'E' %}{{ programming.truck_exit|date:'H:i' }}{% elif programming.exit_time_manual and programming.truck_exit %}{{ programming.truck_exit|date:'H:i' }}{% endif %}" aria-label="Hora de salida"{% if programming.status == 'E' %} disabled{% endif %}>
-                                    <span id="ea-exit-live" class="rv-pass-exit-live"{% if programming.exit_time_manual or programming.status == 'E' %} hidden{% endif %}>En curso</span>
+                                    <input id="ea-exit-time" type="time" lang="en-US" step="60" value="{% if programming.truck_exit %}{{ programming.truck_exit|date:'H:i' }}{% endif %}" aria-label="Hora de salida"{% if programming.status == 'E' %} disabled{% endif %}>
+                                    <span id="ea-exit-live" class="rv-pass-exit-live"{% if programming.truck_exit or programming.status == 'E' %} hidden{% endif %}>En curso</span>
                                     <button type="button" id="ea-save-exit" title="Guardar hora" aria-label="Guardar hora">
                                         <i class="fas fa-save"></i>
                                     </button>
@@ -676,8 +683,16 @@
             }
             if (!confirm('¿Desea cerrar la programación?')) return;
             try {
-                await postJson(root.dataset.close);
+                const closed = await postJson(root.dataset.close);
                 applyClosedState();
+                const exitInput = document.getElementById('ea-exit-time');
+                const closeClock = document.getElementById('ea-close-clock');
+                if (closed.exit_time) {
+                    if (exitInput) exitInput.value = closed.exit_time;
+                    if (closeClock) {
+                        closeClock.textContent = '{{ programming.departure_date|date:"d/m/Y" }} ' + formatExitClock(closed.exit_time);
+                    }
+                }
                 if (window.jQuery) window.jQuery('#ea-close-modal').modal('show');
             } catch (error) {
                 if (window.toastr) toastr.error(error.message);
@@ -812,7 +827,7 @@
         const state = document.getElementById('ea-seat-state');
         state.textContent = !button ? 'Seleccione un asiento' : (status === 'R' ? 'Reservado' : 'Libre');
         if (button) button.classList.add('is-selected');
-        document.getElementById('ea-sell').disabled = !button;
+        document.getElementById('ea-sell').disabled = !button || root.dataset.cashOpen !== '1';
         document.getElementById('ea-reserve').disabled = !button || status !== 'L';
         const releaseButton = document.getElementById('ea-release');
         releaseButton.disabled = !button;
@@ -1059,7 +1074,6 @@
         const exitLive = document.getElementById('ea-exit-live');
         let exitManual = root.dataset.exitManual === '1';
         let quietUntil = 0;
-        let lastSavedMinute = exitTime ? exitTime.value : '';
         function nowClock() {
             const moment = new Date();
             return String(moment.getHours()).padStart(2, '0') + ':' + String(moment.getMinutes()).padStart(2, '0');
@@ -1078,7 +1092,6 @@
             root.dataset.exitManual = data.manual ? '1' : '0';
             exitManual = root.dataset.exitManual === '1';
             if (exitLive) exitLive.hidden = exitManual;
-            lastSavedMinute = data.exit_time || '';
             paintCloseClock(data.exit_time);
             if (!quiet) toast(true, data.message);
             return data;
@@ -1089,15 +1102,10 @@
             if (exitTime.value === next) return;
             quietUntil = Date.now() + 500;
             exitTime.value = next;
-            if (next === lastSavedMinute) return;
-            storeExit(next, false, true).catch(function () {});
         }
         if (exitTime && !boardLocked) {
-            if (!exitManual) {
-                quietUntil = Date.now() + 500;
-                exitTime.value = nowClock();
-                storeExit(exitTime.value, false, true).catch(function () {});
-            }
+            // Sin hora guardada, el reloj corre solo en pantalla; se registra al cerrar.
+            tickExit();
             let editTimer = null;
             exitTime.addEventListener('input', function () {
                 if (Date.now() < quietUntil) return;

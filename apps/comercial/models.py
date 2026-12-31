@@ -1,6 +1,7 @@
 from django.db import models
 from django.contrib.auth.models import User
 from django.db.models import Sum
+from django.utils import timezone
 from apps.users.models import Subsidiary
 
 
@@ -197,7 +198,10 @@ class Programming(models.Model):
     def get_exit_time_display(self):
         """Hora de salida formateada desde truck_exit."""
         if self.truck_exit:
-            return self.truck_exit.strftime('%H:%M')
+            moment = self.truck_exit
+            if timezone.is_aware(moment):
+                moment = timezone.localtime(moment)
+            return moment.strftime('%H:%M')
         return ''
 
     def retention_number(self):

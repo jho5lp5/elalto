@@ -867,7 +867,7 @@ def _purchase_terms_html(phone):
     )
 
 
-def _purchase_closing(order_obj, styles, width):
+def _purchase_closing(order_obj, styles, width, include_keep=True):
     company = getattr(order_obj, 'company', None)
     phone = (getattr(company, 'phone', None) or '').strip()
     center = styles['center_small']
@@ -875,15 +875,21 @@ def _purchase_closing(order_obj, styles, width):
         'PurchaseThanks', fontName='Helvetica-Bold', fontSize=8, leading=10,
         alignment=TA_CENTER, textColor=colors.black, spaceBefore=0, spaceAfter=0,
     )
-    return [
+    closing = [
         Spacer(1, 1),
         Paragraph(_purchase_terms_html(phone), center),
         Spacer(1, 3),
         HRFlowable(width=width, thickness=1.8, color=colors.black, spaceBefore=1, spaceAfter=2),
-        Paragraph(_PURCHASE_KEEP_HTML, center),
-        Spacer(1, 4),
-        Paragraph('¡GRACIAS POR SU COMPRA!', thanks),
     ]
+    if include_keep:
+        closing.extend([
+            Paragraph(_PURCHASE_KEEP_HTML, center),
+            Spacer(1, 4),
+        ])
+    else:
+        closing.append(Spacer(1, 4))
+    closing.append(Paragraph('¡GRACIAS POR SU COMPRA!', thanks))
+    return closing
 
 
 def _property_label(code):
@@ -1632,6 +1638,15 @@ def _passenger_trip_block(ticket, order_obj, width):
         ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
     ]))
 
+    programming = ticket.programming
+    travel = []
+    if programming.departure_date:
+        travel_text = f'FECHA DE VIAJE: {programming.departure_date.strftime("%d/%m/%Y")}'
+        exit_time = programming.get_exit_time_display()
+        if exit_time:
+            travel_text = f'{travel_text}  SALIDA: {exit_time}'
+        travel = [Paragraph(f'<b>{travel_text}</b>', s['left'])]
+
     payment = _bill_payment_method_label(order_obj) or _bill_payment_label(order_obj)
     attendant_user = getattr(ticket, 'user', None) or getattr(order_obj, 'user', None)
     attendant = ''
@@ -1646,6 +1661,7 @@ def _passenger_trip_block(ticket, order_obj, width):
         Paragraph(passenger, passenger_style),
         Spacer(1, 2),
         route_row,
+        *travel,
         when,
         Paragraph(f'<b>FORMA PAGO:</b> {escape(payment)}', s['left']),
         Paragraph(f'<b>ATENDIDO POR:</b> {escape(attendant)}', s['left']),
@@ -1777,7 +1793,7 @@ def build_bill_passenger(ticket, request=None):
         igv_total = decimal.Decimal('0.00')
         elements.append(_qr_block(order_obj, width=wt, igv_total=igv_total, total=total, qr_cm=3.2))
         elements.append(Spacer(1, 1))
-    elements.extend(_purchase_closing(order_obj, s, wt))
+    elements.extend(_purchase_closing(order_obj, s, wt, include_keep=False))
 
     buff = io.BytesIO()
     doc = SimpleDocTemplate(

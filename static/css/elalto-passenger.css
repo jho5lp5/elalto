@@ -1946,3 +1946,19 @@
     .rv-header, .rv-mobile-nav, .copyright, .rv-page-actions, .ea-manifest-toolbar { display: none !important; }
     .ea-manifest { box-shadow: none; border: 0; padding: 0; }
 }
+
+.rv-pass-cash-closed {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin: 0.75rem 0 0;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid #fcd34d;
+    border-radius: 10px;
+    background: #fffbeb;
+    color: #92400e;
+    font-size: 0.82rem;
+    line-height: 1.4;
+}
+.rv-pass-cash-closed i { margin-top: 0.15rem; }
+.rv-pass-cash-closed a { color: #92400e; font-weight: 700; text-decoration: underline; }

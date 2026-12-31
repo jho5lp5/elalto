@@ -63,7 +63,7 @@ urlpatterns = [
     path('programming_report/pdf/', login_required(programming_report_pdf), name='programming_report_pdf'),
     path('programming_report/excel/', login_required(programming_report_excel), name='programming_report_excel'),
     # guide / orders
-    path('new_guide/', new_guide, name='new_guide'),
+    path('new_guide/', login_required(new_guide), name='new_guide'),
     path('get_guide_document/', login_required(get_guide_document), name='get_guide_document'),
     path('create_order/', create_order, name='create_order'),
     path('get_address_subsidiary_by_id/', get_address_subsidiary_by_id, name='get_address_subsidiary_by_id'),

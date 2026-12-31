@@ -2,18 +2,25 @@ import base64
 import json
 import re
 import zlib
-from datetime import date
+from datetime import date, datetime, time
 from decimal import Decimal
 
-from django.contrib.auth.models import User
-from django.test import Client, TestCase
+from unittest.mock import patch
 
+from django.contrib.auth.models import User
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.test import Client, TestCase
+from django.utils import timezone
+
+from apps.accounting.models import Cash, CashFlow
 from apps.comercial.guide_assignment import (
     assign_order_to_programming,
     create_cargo_manifest_for_programming,
 )
 from apps.comercial.models import (
     CarrierRemissionGuide,
+    Driver,
     PassengerTicket,
     Programming,
     ProgrammingSeat,
@@ -23,8 +30,9 @@ from apps.comercial.models import (
     Truck,
 )
 from apps.comercial.passenger_views import build_layout_cells
+from apps.sales.models import Client as Buyer
 from apps.sales.models import Order
-from apps.users.models import Company, CompanyUser, Subsidiary, UserProfile
+from apps.users.models import Company, CompanyUser, Subsidiary, SubsidiarySerial, UserProfile
 
 
 class ElAltoFlowTests(TestCase):
@@ -56,8 +64,137 @@ class ElAltoFlowTests(TestCase):
             support_pilot='Juan Chofer',
             price=Decimal('35.00'),
         )
+        self.cash = Cash.objects.create(name='Caja Lima', subsidiary=self.origin)
+        CashFlow.objects.create(
+            cash=self.cash, transaction_date=date.today(), description='APERTURA', type='A', user=self.user,
+        )
         self.client = Client()
         self.client.login(username='ventanilla', password='secret123')
+
+    def _sell_first_seat(self):
+        self.client.get(f'/comercial/pasajes/{self.programming.id}/')
+        seat = ProgrammingSeat.objects.filter(programming=self.programming, status='L').first()
+        return seat, self.client.post(
+            '/comercial/pasajes/vender/',
+            data=json.dumps({
+                'seat_id': seat.id,
+                'passenger_name': 'Maria Quispe',
+                'document_type': '1',
+                'document_number': '45678912',
+                'origin_id': self.origin.id,
+                'destination_name': self.destination.name,
+                'price': '35.00',
+                'payment_method': 'E',
+                'billing': 'T',
+            }),
+            content_type='application/json',
+        )
+
+    def _set_exit(self, hour, minute):
+        self.programming.truck_exit = timezone.make_aware(
+            datetime.combine(self.programming.departure_date, time(hour, minute)),
+        )
+        self.programming.save(update_fields=['truck_exit'])
+
+    def test_sale_requires_open_cash(self):
+        CashFlow.objects.create(
+            cash=self.cash, transaction_date=date.today(), description='CIERRE', type='C', user=self.user,
+        )
+        seat, sale = self._sell_first_seat()
+        self.assertEqual(sale.status_code, 400)
+        self.assertIn('caja', sale.json()['message'].lower())
+        seat.refresh_from_db()
+        self.assertEqual(seat.status, 'L')
+        self.assertFalse(PassengerTicket.objects.exists())
+        board = self.client.get(f'/comercial/pasajes/{self.programming.id}/')
+        self.assertContains(board, 'data-cash-open="0"')
+
+    def test_sale_enters_cash(self):
+        _seat, sale = self._sell_first_seat()
+        self.assertEqual(sale.status_code, 200, sale.content)
+        self.assertEqual(CashFlow.objects.get(cash=self.cash, type='E').total, Decimal('35.00'))
+
+    def test_saved_exit_time_is_not_overwritten(self):
+        self._set_exit(8, 0)
+        url = f'/comercial/pasajes/{self.programming.id}/hora/'
+        self.client.get(f'/comercial/pasajes/{self.programming.id}/')
+        auto = self.client.post(
+            url, data=json.dumps({'exit_time': '11:50', 'manual': '0'}), content_type='application/json',
+        )
+        self.assertEqual(auto.json()['exit_time'], '08:00')
+        self._sell_first_seat()
+        self.client.post(f'/comercial/pasajes/{self.programming.id}/cerrar/')
+        self.programming.refresh_from_db()
+        self.assertEqual(self.programming.status, 'E')
+        self.assertEqual(self.programming.get_exit_time_display(), '08:00')
+
+    def test_manual_exit_time_is_saved(self):
+        self._set_exit(8, 0)
+        self.client.post(
+            f'/comercial/pasajes/{self.programming.id}/hora/',
+            data=json.dumps({'exit_time': '09:15', 'manual': '1'}), content_type='application/json',
+        )
+        self.programming.refresh_from_db()
+        self.assertEqual(self.programming.get_exit_time_display(), '09:15')
+
+    def test_close_records_exit_time_when_missing(self):
+        self._sell_first_seat()
+        closed = self.client.post(f'/comercial/pasajes/{self.programming.id}/cerrar/')
+        self.programming.refresh_from_db()
+        self.assertIsNotNone(self.programming.truck_exit)
+        self.assertEqual(closed.json()['exit_time'], self.programming.get_exit_time_display())
+
+    def test_created_exit_time_is_kept_on_close_and_pdf(self):
+        driver = Driver.objects.create(
+            names='Juan', paternal_last_name='Chofer', license_number='Q12345678',
+        )
+        created = self.client.post('/comercial/new_programming/', {
+            'truck': self.truck.id,
+            'pilot': driver.id,
+            'origin': self.origin.id,
+            'departure_date': '2030-01-15',
+            'arrival_date': '2030-01-15',
+            'service_type': 'V',
+            'status': 'P',
+            'truck_exit': '08:30',
+            'price': '35.00',
+            'serial': 'PV01',
+            'correlative': '1',
+        })
+        self.assertEqual(created.status_code, 200, created.content)
+        self.assertTrue(created.json().get('success'), created.content)
+        programming = Programming.objects.filter(service_type='V').exclude(pk=self.programming.pk).latest('id')
+        self.assertEqual(programming.get_exit_time_display(), '08:30')
+        self.assertTrue(programming.exit_time_manual)
+
+        self.programming = programming
+        _seat, sale = self._sell_first_seat()
+        self.assertEqual(sale.status_code, 200, sale.content)
+        text = _pdf_text(self.client.get(sale.json()['print_url']).content)
+        self.assertIn('SALIDA: 08:30', text)
+
+        closed = self.client.post(f'/comercial/pasajes/{programming.id}/cerrar/')
+        self.assertEqual(closed.status_code, 200, closed.content)
+        programming.refresh_from_db()
+        self.assertEqual(programming.status, 'E')
+        self.assertEqual(programming.get_exit_time_display(), '08:30')
+        self.assertEqual(closed.json()['exit_time'], '08:30')
+        reprint = _pdf_text(self.client.get(sale.json()['print_url']).content)
+        self.assertIn('SALIDA: 08:30', reprint)
+
+    def test_ticket_shows_travel_date(self):
+        self.programming.departure_date = date(2030, 1, 15)
+        self._set_exit(8, 0)
+        self.programming.save()
+        _seat, sale = self._sell_first_seat()
+        text = _pdf_text(self.client.get(sale.json()['print_url']).content)
+        self.assertIn('FECHA DE VIAJE: 15/01/2030', text)
+        self.assertIn('SALIDA: 08:00', text)
+
+    def test_new_guide_redirects_without_session(self):
+        response = Client().get('/comercial/new_guide/?service_type=E')
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('/accounts/login/', response['Location'])
 
     def test_sell_reserve_and_cancel_ticket(self):
         board = self.client.get(f'/comercial/pasajes/{self.programming.id}/')
@@ -149,6 +286,8 @@ class ElAltoFlowTests(TestCase):
         self.assertIn('ALT-101', text)
         self.assertIn('¡GRACIAS POR SU COMPRA!', text)
         self.assertIn('TERMINOS Y CONDICIONES', text)
+        self.assertNotIn('CONSERVE ESTE DOCUMENTO', text)
+        self.assertNotIn('CONSTANCIA DE LA ENCOMIENDA', text)
 
         second = self.client.post(
             '/comercial/pasajes/vender/',
@@ -461,6 +600,8 @@ class ElAltoFlowTests(TestCase):
         self.assertIn('ALT-101', text)
         self.assertIn('¡GRACIAS POR SU COMPRA!', text)
         self.assertIn('TERMINOS Y CONDICIONES', text)
+        self.assertNotIn('CONSERVE ESTE DOCUMENTO', text)
+        self.assertNotIn('CONSTANCIA DE LA ENCOMIENDA', text)
 
     def test_bill_order_commodity_uses_passenger_contact_layout(self):
         Subsidiary.objects.create(
@@ -632,6 +773,45 @@ class ElAltoFlowTests(TestCase):
         grid_on = total_post_on.json()['grid']
         self.assertIn('Encomiendas de oficina', grid_on)
         self.assertIn('Encomiendas de reparto', grid_on)
+
+    def test_cutover_keeps_masters_and_resets_correlatives(self):
+        SubsidiarySerial.objects.create(
+            subsidiary=self.origin,
+            company=self.company,
+            service_type='V',
+            document_type='B',
+            serial='BB01',
+            correlative=10,
+        )
+        Buyer.objects.create(names='CLIENTE PRUEBA')
+        self._sell_first_seat()
+        self.assertTrue(PassengerTicket.objects.exists())
+        self.assertTrue(Order.objects.exists())
+        self.assertTrue(CashFlow.objects.filter(type='E').exists())
+
+        with patch(
+            'apps.comercial.management.commands.corte_produccion_2027.timezone.localdate',
+            return_value=date(2026, 12, 31),
+        ):
+            with self.assertRaises(CommandError):
+                call_command('corte_produccion_2027', confirmar=True, sin_respaldo=True)
+        self.assertTrue(PassengerTicket.objects.exists())
+
+        call_command('corte_produccion_2027', ahora=True, confirmar=True, sin_respaldo=True)
+
+        self.assertEqual(User.objects.filter(username='ventanilla').count(), 1)
+        self.assertEqual(Company.objects.count(), 1)
+        self.assertEqual(Subsidiary.objects.count(), 2)
+        self.assertEqual(Truck.objects.count(), 1)
+        self.assertEqual(SeatLayout.objects.count(), 1)
+        self.assertEqual(Cash.objects.count(), 1)
+        self.assertEqual(Programming.objects.count(), 0)
+        self.assertEqual(PassengerTicket.objects.count(), 0)
+        self.assertEqual(Order.objects.count(), 0)
+        self.assertEqual(CashFlow.objects.count(), 0)
+        self.assertEqual(Buyer.objects.count(), 0)
+        self.assertEqual(SubsidiarySerial.objects.get(serial='BB01').correlative, 0)
+        self.assertEqual(SubsidiarySerial.objects.get(serial='BB01').serial, 'BB01')
 
 
 def _pdf_unescape(value):

@@ -6962,6 +6962,7 @@ body.rv-body {
     background: linear-gradient(145deg, #0b1f33, #1c4b6e) !important;
     color: #fff !important;
 }
+.rv-dashboard-action-g .rv-dashboard-action-title { color: #fff !important; }
 .rv-dashboard-action-g .rv-dashboard-action-desc { color: rgba(255,255,255,0.75) !important; }
 .rv-service-pill-r { background: #1c4b6e; color: #fff; }
 .rv-service-pill-t { background: #e8a317; color: #1a1400; }

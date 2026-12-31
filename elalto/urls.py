@@ -4,12 +4,27 @@ from django.urls import path, include
 from django.contrib.auth.decorators import login_required
 from django.conf import settings
 from django.conf.urls.static import static
+from django.http import HttpResponse, JsonResponse
 from graphene_django.views import GraphQLView
 from django.views.decorators.csrf import csrf_exempt
 
 from apps.users.views import Home, Login, logoutUser
 
+
+def health(request):
+    """Respuesta mínima para los chequeos de disponibilidad del entorno."""
+    return HttpResponse('ok', content_type='text/plain')
+
+
+def models_list(request):
+    """Evita el 404 de clientes que consultan /v1/models al iniciar."""
+    return JsonResponse({'object': 'list', 'data': []})
+
+
 urlpatterns = [
+    path('health', health, name='health'),
+    path('v1/models', models_list, name='models-list'),
+    path('v1/models/', models_list),
     path('admin/', admin.site.urls),
     path('users/', include(('apps.users.urls', 'users'))),
     path('comercial/', include(('apps.comercial.urls', 'comercial'))),

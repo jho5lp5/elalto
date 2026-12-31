@@ -29,6 +29,7 @@ PAYMENT_ICONS = {
     'Y': 'fas fa-mobile-alt',
     'R': 'fas fa-university',
 }
+CASH_CLOSED_MESSAGE = 'La caja se encuentra cerrada. Para vender pasajes, primero debe aperturar caja.'
 FLOOR_LABELS = {1: 'Primer piso', 2: 'Segundo piso'}
 DOCUMENTS = (
     ('1', 'DNI'),
@@ -400,6 +401,8 @@ def passenger_board(request, pk):
             'T': _serial_preview(subsidiary, company, 'T'),
         },
         'sale_company': company,
+        'cash_open': _open_cash(subsidiary) is not None,
+        'cash_closed_message': CASH_CLOSED_MESSAGE,
         'layout_missing': False,
         'route_stops': route_stops,
         'route_destination_id': route_destination_id,
@@ -604,6 +607,9 @@ def passenger_sell(request):
             subsidiary = get_subsidiary_by_user(user) or origin
             if company is None:
                 raise ValueError('El usuario no tiene una empresa asignada.')
+            cash = _open_cash(subsidiary)
+            if cash is None:
+                raise ValueError(CASH_CLOSED_MESSAGE)
 
             # El pasajero siempre queda registrado; en factura el comprobante usa al cliente del RUC.
             passenger_client = _client_for(passenger_name, document_number, document_type, phone, '')
@@ -656,23 +662,19 @@ def passenger_sell(request):
             seat.save(update_fields=['status', 'hold_name'])
 
             warning = ''
-            cash = _open_cash(subsidiary)
-            if cash:
-                save_cash_flow(
-                    cash_obj=cash,
-                    order_obj=order,
-                    user_obj=user,
-                    cash_flow_transact_date=date.today(),
-                    cash_flow_description=f'Pasaje {ticket.code()}'[:100],
-                    cash_flow_type='E',
-                    cash_flow_operation='0',
-                    cash_flow_programming=programming,
-                    cash_flow_total=price,
-                    document_type_attached={'B': 'B', 'F': 'F', 'T': 'T'}.get(billing, 'O'),
-                    payment_method=payment,
-                )
-            else:
-                warning = 'El pasaje se emitió, pero no hay caja abierta en esta sede.'
+            save_cash_flow(
+                cash_obj=cash,
+                order_obj=order,
+                user_obj=user,
+                cash_flow_transact_date=date.today(),
+                cash_flow_description=f'Pasaje {ticket.code()}'[:100],
+                cash_flow_type='E',
+                cash_flow_operation='0',
+                cash_flow_programming=programming,
+                cash_flow_total=price,
+                document_type_attached={'B': 'B', 'F': 'F', 'T': 'T'}.get(billing, 'O'),
+                payment_method=payment,
+            )
 
             if billing != 'T':
                 try:
@@ -1106,33 +1108,26 @@ def passenger_exit_time(request, pk):
         parsed = datetime.strptime(raw, '%H:%M').time()
     except ValueError:
         return JsonResponse({'success': False, 'message': 'Ingrese una hora válida.'}, status=400)
-    from django.utils import timezone
-
     base = programming.departure_date or timezone.localdate()
     moment = datetime.combine(base, parsed)
     if timezone.is_naive(moment):
         moment = timezone.make_aware(moment, timezone.get_current_timezone())
-    if not manual and programming.exit_time_manual:
-        current = ''
-        if programming.truck_exit:
-            shown = programming.truck_exit
-            if timezone.is_aware(shown):
-                shown = timezone.localtime(shown)
-            current = shown.strftime('%H:%M')
+    if not manual:
+        # El reloj en curso solo se muestra en pantalla: nunca pisa la hora guardada.
         return JsonResponse({
             'success': True,
-            'message': 'La hora editada se mantiene.',
-            'exit_time': current,
-            'manual': True,
+            'message': 'La hora guardada se mantiene.',
+            'exit_time': programming.get_exit_time_display(),
+            'manual': programming.truck_exit is not None,
         })
     programming.truck_exit = moment
-    programming.exit_time_manual = manual
+    programming.exit_time_manual = True
     programming.save(update_fields=['truck_exit', 'exit_time_manual'])
     return JsonResponse({
         'success': True,
-        'message': 'Hora de salida actualizada.' if manual else 'Hora en curso.',
+        'message': 'Hora de salida actualizada.',
         'exit_time': parsed.strftime('%H:%M'),
-        'manual': manual,
+        'manual': True,
     })
 
 
@@ -1153,8 +1148,25 @@ def passenger_close(request, pk):
             'message': 'Debe vender al menos un asiento antes de cerrar la programación.',
         }, status=400)
     programming.status = 'E'
-    programming.save(update_fields=['status'])
-    return JsonResponse({'success': True, 'message': 'Programación cerrada.', 'status': 'E'})
+    fields = ['status']
+    if programming.truck_exit is None:
+        # Sin hora programada, la salida es el momento del cierre.
+        now = timezone.localtime()
+        moment = datetime.combine(
+            programming.departure_date or now.date(), now.time().replace(second=0, microsecond=0),
+        )
+        programming.truck_exit = timezone.make_aware(moment, timezone.get_current_timezone())
+        fields.append('truck_exit')
+    elif not programming.exit_time_manual:
+        programming.exit_time_manual = True
+        fields.append('exit_time_manual')
+    programming.save(update_fields=fields)
+    return JsonResponse({
+        'success': True,
+        'message': 'Programación cerrada.',
+        'status': 'E',
+        'exit_time': programming.get_exit_time_display(),
+    })
 
 
 @require_POST

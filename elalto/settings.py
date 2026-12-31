@@ -27,7 +27,7 @@ SECRET_KEY = '^tl17j=p5v&1v_n7$!cf6ah7@#x)8+gnb197gok5kby6^7k#$n'
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ['localhost', '192.168.1.80']
+ALLOWED_HOSTS = ['localhost', '192.168.1.80', '127.0.0.1']
 
 DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
 
