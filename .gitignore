@@ -7,6 +7,7 @@ ubigeo.json
 # Backup files #
 *.bak
 rapidovip/settings.py
+elalto/settings.py
 /staticfiles
 .idea/
 mediafiles/
